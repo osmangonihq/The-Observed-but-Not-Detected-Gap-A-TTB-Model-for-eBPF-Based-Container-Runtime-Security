@@ -17,6 +17,7 @@ lead=json.loads((R/'lead_time.json').read_text())
 TOOLS=['Falco','Tetragon','Tracee']
 C=['#2E5B9A','#D97706','#2E8B57']
 BG='#FFFFFF'; GRID='#E5E7EB'; INK='#1F2937'
+BLUE='#2E5B9A'; RED='#B91C1C'
 
 plt.rcParams.update({
  'font.family':'DejaVu Sans','font.size':11,'axes.labelsize':11,
@@ -32,50 +33,55 @@ def clean(ax):
 
 # ---------- Figure 1: two panels ----------
 def f1():
-    fig=plt.figure(figsize=(6.8,4.6),facecolor='white'); fig.patch.set_edgecolor('none')
-    gs=fig.add_gridspec(2,1,height_ratios=[1,0.9],hspace=0.16)
+    fig=plt.figure(figsize=(6.9,4.7),facecolor='white'); fig.patch.set_edgecolor('none')
+    gs=fig.add_gridspec(2,1,height_ratios=[1,0.93],hspace=0.20)
     fig.subplots_adjust(left=0.01,right=0.99,top=0.98,bottom=0.02)
 
-    def box(ax,x,y,w,h,txt,fc,fs=7.6):
-        ax.add_patch(patches.FancyBboxPatch((x,y),w,h,boxstyle='round,pad=0.01,rounding_size=0.03',
+    def box(ax,x,y,w,h,lines,fc,fs=6.4):
+        ax.add_patch(patches.FancyBboxPatch((x,y),w,h,boxstyle='round,pad=0.008,rounding_size=0.025',
                      lw=0.9,ec='#374151',fc=fc,zorder=2))
-        ax.text(x+w/2,y+h/2,txt,ha='center',va='center',fontsize=fs,color=INK,linespacing=1.2,zorder=3)
-    def arr(ax,x1,y1,x2,y2,c='#374151',lw=1.1):
+        ax.text(x+w/2,y+h/2,'\n'.join(lines),ha='center',va='center',fontsize=fs,
+                color=INK,linespacing=1.22,zorder=3)
+    def arr(ax,x1,y1,x2,y2,c='#374151',lw=1.0):
         ax.add_patch(patches.FancyArrowPatch((x1,y1),(x2,y2),arrowstyle='-|>',mutation_scale=8,
                      lw=lw,color=c,shrinkA=1,shrinkB=1,zorder=1))
 
-    # panel (a)
-    ax=fig.add_subplot(gs[0]); ax.set_xlim(0,6.8); ax.set_ylim(0,3.2); ax.axis('off')
-    ax.text(0.03,3.08,'(a) Detection–Trust Boundary',fontsize=9,fontweight='bold',color=BLUE)
-    y=1.9
-    box(ax,0.05,y,1.35,0.72,'KERNEL EVENT\nsyscall / LSM hook','#DBEAFE',fs=7)
-    box(ax,1.85,y,1.35,0.72,'OBSERVATION  O(e)\neBPF kprobe / LSM','#DCFCE7',fs=7)
-    box(ax,3.65,y,1.35,0.72,'POLICY DECISION  P(e)\ncondition + metadata','#FEF3C7',fs=7)
-    box(ax,5.35,2.28,1.35,0.48,'ALERT  D(e)=1','#BBF7D0',fs=7.5)
-    box(ax,5.35,1.70,1.35,0.48,'NO ALERT  D(e)=0','#FECACA',fs=7.5)
-    arr(ax,1.40,y+.36,1.85,y+.36); arr(ax,3.20,y+.36,3.65,y+.36)
-    arr(ax,5.00,y+.48,5.35,2.52); arr(ax,5.00,y+.24,5.35,1.94,c=RED)
-    box(ax,0.05,0.85,1.35,0.62,'ATTACKER\nprivileged workload','#FEE2E2',fs=7)
-    arr(ax,0.73,1.47,0.73,y)
-    box(ax,3.25,0.62,2.05,0.82,'TRUST ANCHORS (delegated inputs)\nTB-01 privilege  TB-02 allowlists\nTB-03 telemetry  TB-04 names\nTB-05 cross-layer  TB-06 snapshots','#FFE4E6',fs=6.6)
-    arr(ax,4.28,1.44,4.28,y)
-    ax.text(3.4,0.18,'GAP: O(e)=1 but P(e)=0 because P trusts an anchor the attacker can invalidate',
-            ha='center',fontsize=7.4,fontweight='bold',color=RED)
+    # ---------- panel (a) ----------
+    ax=fig.add_subplot(gs[0]); ax.set_xlim(0,6.9); ax.set_ylim(0,3.1); ax.axis('off')
+    ax.text(0.03,2.98,'(a)  Detection–Trust Boundary',fontsize=8.8,fontweight='bold',color=BLUE)
+    y=1.85; w=1.42; h=0.72
+    box(ax,0.08,y,w,h,['KERNEL EVENT','syscall / LSM hook'],'#DBEAFE',fs=6.6)
+    box(ax,1.82,y,w,h,['OBSERVATION  O(e)','kprobe / tracepoint'],'#DCFCE7',fs=6.4)
+    box(ax,3.56,y,w,h,['POLICY DECISION  P(e)','condition + metadata'],'#FEF3C7',fs=6.3)
+    box(ax,5.42,2.20,1.38,0.48,['ALERT  D(e)=1'],'#BBF7D0',fs=7.0)
+    box(ax,5.42,1.62,1.38,0.48,['NO ALERT  D(e)=0'],'#FECACA',fs=7.0)
+    arr(ax,1.50,y+.36,1.82,y+.36); arr(ax,3.24,y+.36,3.56,y+.36)
+    arr(ax,4.98,y+.45,5.42,2.44); arr(ax,4.98,y+.23,5.42,1.86,c=RED)
+    box(ax,0.08,0.80,w,0.58,['ATTACKER','privileged workload'],'#FEE2E2',fs=6.4)
+    arr(ax,0.79,1.38,0.79,y)
+    box(ax,3.15,0.58,2.25,0.82,
+        ['TRUST ANCHORS (delegated inputs)',
+         'TB-01 privilege   TB-02 allowlist',
+         'TB-03 telemetry   TB-04 name',
+         'TB-05 cross-layer   TB-06 snapshot'],'#FFE4E6',fs=5.9)
+    arr(ax,4.28,1.40,4.28,y)
+    ax.text(3.45,0.14,'GAP:  O(e)=1 but P(e)=0 because P trusts an anchor the attacker can invalidate',
+            ha='center',fontsize=6.8,fontweight='bold',color=RED)
 
-    # panel (b)
-    ax=fig.add_subplot(gs[1]); ax.set_xlim(0,6.8); ax.set_ylim(0,2.9); ax.axis('off')
-    ax.text(0.03,2.78,'(b) DTB-Audit pipeline',fontsize=9,fontweight='bold',color=BLUE)
-    st=[(0.05,'INPUT\nFalco / Tetragon\n/ Tracee policies','#DBEAFE'),
-        (1.42,'PARSE\nYAML + macro\nexpansion','#DCFCE7'),
-        (2.79,'NORMALISE\nshared observable\nvocabulary','#FEF3C7'),
-        (4.16,'CHECK\nsix trust-anchor\nchecks','#FFE4E6'),
-        (5.53,'SCORE\nTDS → verdict\n+ report','#E0E7FF')]
-    for x,t,c in st: box(ax,x,1.35,1.15,0.95,t,c,fs=7)
-    for i in range(4): arr(ax,st[i][0]+1.15,1.82,st[i+1][0],1.82)
-    box(ax,2.2,0.18,2.4,0.62,'25-technique corpus\ncoverage · gap ratio · CIs','#F3F4F6',fs=7)
-    arr(ax,3.4,0.80,4.7,1.35,c=BLUE,lw=1.0)
-    ax.text(3.4,2.5,'Every finding cites a literal policy fragment; rates are reproducible from checked-in inputs.',
-            ha='center',fontsize=6.8,color='#4B5563')
+    # ---------- panel (b) ----------
+    ax=fig.add_subplot(gs[1]); ax.set_xlim(0,6.9); ax.set_ylim(0,2.85); ax.axis('off')
+    ax.text(0.03,2.73,'(b)  DTB-Audit pipeline',fontsize=8.8,fontweight='bold',color=BLUE)
+    st=[(0.08,'INPUT','Falco / Tetragon','/ Tracee policies','#DBEAFE'),
+        (1.46,'PARSE','YAML + macro','expansion','#DCFCE7'),
+        (2.84,'NORMALISE','shared','observable vocab.','#FEF3C7'),
+        (4.22,'CHECK','six trust-anchor','checks','#FFE4E6'),
+        (5.60,'SCORE','TDS → verdict','+ report','#E0E7FF')]
+    for x,a,b_,c_,col in st: box(ax,x,1.32,1.18,0.92,[a,b_,c_],col,fs=6.4)
+    for i in range(4): arr(ax,st[i][0]+1.18,1.78,st[i+1][0],1.78)
+    box(ax,2.25,0.18,2.55,0.62,['25-technique corpus','coverage · gap ratio · CIs'],'#F3F4F6',fs=6.4)
+    arr(ax,3.52,0.80,4.75,1.32,c=BLUE,lw=1.0)
+    ax.text(3.45,2.45,'Every finding cites a literal policy fragment; rates are reproducible from checked-in inputs.',
+            ha='center',fontsize=6.2,color='#4B5563')
 
     fig.savefig(OUT/'fig1_dtb_model.png',dpi=300,facecolor='white',edgecolor='none',bbox_inches='tight',pad_inches=0.04)
     plt.close(fig)
