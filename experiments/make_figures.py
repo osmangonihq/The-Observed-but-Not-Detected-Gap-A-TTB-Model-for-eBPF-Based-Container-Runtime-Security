@@ -32,43 +32,54 @@ def clean(ax):
 
 # ---------- Figure 1: two panels ----------
 def f1():
-    fig=plt.figure(figsize=(13.8,9.4))
-    gs=fig.add_gridspec(2,1,height_ratios=[1,0.88],hspace=0.34)
-    def box(ax,x,y,w,h,txt,fc,fs=10):
-        ax.add_patch(patches.FancyBboxPatch((x,y),w,h,boxstyle='round,pad=0.02,rounding_size=0.09',lw=1.4,ec='#374151',fc=fc,zorder=2))
-        ax.text(x+w/2,y+h/2,txt,ha='center',va='center',fontsize=fs,color=INK,linespacing=1.32,zorder=3)
-    def arrow(ax,x1,y1,x2,y2,c='#374151',lw=1.7):
-        ax.add_patch(patches.FancyArrowPatch((x1,y1),(x2,y2),arrowstyle='-|>',mutation_scale=14,lw=lw,color=c,shrinkA=3,shrinkB=3,zorder=1))
-    ax=fig.add_subplot(gs[0]); ax.set_xlim(0,13.8); ax.set_ylim(0,6.5); ax.axis('off'); clean(ax)
-    ax.text(0.1,6.25,'(a)  Detection-Trust Boundary',fontsize=12.5,fontweight='bold',color=C[0])
-    y=4.15
-    box(ax,0.25,y,2.8,1.4,'KERNEL EVENT\nescape syscall or LSM hook','#DBEAFE')
-    box(ax,3.6,y,2.8,1.4,'OBSERVATION  O(e)\neBPF kprobe / tracepoint / LSM','#DCFCE7')
-    box(ax,6.95,y,2.8,1.4,'POLICY DECISION  P(e)\ncondition + metadata + telemetry','#FEF3C7')
-    box(ax,10.4,4.8,2.7,0.85,'ALERT   D(e)=1','#BBF7D0',fs=10.5)
-    box(ax,10.4,3.65,2.7,0.85,'NO ALERT   D(e)=0','#FECACA',fs=10.5)
-    arrow(ax,3.05,y+.7,3.6,y+.7); arrow(ax,6.4,y+.7,6.95,y+.7)
-    arrow(ax,9.75,y+.9,10.4,5.2); arrow(ax,9.75,y+.4,10.4,4.05,c='#B91C1C')
-    box(ax,0.25,1.8,2.8,1.15,'ATTACKER\nprivileged in-container workload','#FEE2E2',fs=9.5)
-    arrow(ax,1.65,2.95,1.65,y)
-    box(ax,6.6,1.4,3.9,1.65,'TRUST ANCHORS  (delegated inputs)\nTB-01 privilege   TB-02 allowlists\nTB-03 telemetry   TB-04 names\nTB-05 cross-layer   TB-06 snapshots','#FFE4E6',fs=9)
-    arrow(ax,8.55,3.05,8.55,y)
-    ax.text(6.7,0.45,'GAP:  O(e)=1 but P(e)=0 because P trusts an anchor the attacker can invalidate',ha='center',fontsize=10,fontweight='bold',color='#991B1B')
-    ax=fig.add_subplot(gs[1]); ax.set_xlim(0,13.8); ax.set_ylim(0,5.6); ax.axis('off'); clean(ax)
-    ax.text(0.1,5.3,'(b)  DTB-Audit pipeline',fontsize=12.5,fontweight='bold',color=C[0])
-    stages=[(0.2,'INPUT\nFalco / Tetragon\n/ Tracee policies','#DBEAFE'),
-            (2.95,'PARSE\nYAML + macro\nexpansion','#DCFCE7'),
-            (5.7,'NORMALISE\nshared observable\nvocabulary','#FEF3C7'),
-            (8.45,'CHECK\nsix trust-anchor\nchecks','#FFE4E6'),
-            (11.2,'SCORE\nTDS → verdict\n+ report','#E0E7FF')]
-    for x,t,c in stages: box(ax,x,2.35,2.2,1.65,t,c,fs=9)
-    for i in range(4): arrow(ax,stages[i][0]+2.2,3.18,stages[i+1][0],3.18)
-    box(ax,4.4,0.3,4.9,1.0,'25-technique corpus → coverage matrix, gap ratio, Wilson 95% CIs','#F3F4F6',fs=9)
-    arrow(ax,10.1,2.35,8.0,1.3,c='#6B7280',lw=1.4)
-    ax.text(6.7,4.7,'Every finding cites a literal policy fragment; all rates are reproducible from checked-in inputs.',ha='center',fontsize=9,color='#4B5563')
-    fig.savefig(OUT/'fig1_dtb_model.png'); plt.close(fig)
+    fig=plt.figure(figsize=(6.8,4.6),facecolor='white'); fig.patch.set_edgecolor('none')
+    gs=fig.add_gridspec(2,1,height_ratios=[1,0.9],hspace=0.16)
+    fig.subplots_adjust(left=0.01,right=0.99,top=0.98,bottom=0.02)
 
-# ---------- Figure 2: coverage matrix ----------
+    def box(ax,x,y,w,h,txt,fc,fs=7.6):
+        ax.add_patch(patches.FancyBboxPatch((x,y),w,h,boxstyle='round,pad=0.01,rounding_size=0.03',
+                     lw=0.9,ec='#374151',fc=fc,zorder=2))
+        ax.text(x+w/2,y+h/2,txt,ha='center',va='center',fontsize=fs,color=INK,linespacing=1.2,zorder=3)
+    def arr(ax,x1,y1,x2,y2,c='#374151',lw=1.1):
+        ax.add_patch(patches.FancyArrowPatch((x1,y1),(x2,y2),arrowstyle='-|>',mutation_scale=8,
+                     lw=lw,color=c,shrinkA=1,shrinkB=1,zorder=1))
+
+    # panel (a)
+    ax=fig.add_subplot(gs[0]); ax.set_xlim(0,6.8); ax.set_ylim(0,3.2); ax.axis('off')
+    ax.text(0.03,3.08,'(a) Detection–Trust Boundary',fontsize=9,fontweight='bold',color=BLUE)
+    y=1.9
+    box(ax,0.05,y,1.35,0.72,'KERNEL EVENT\nsyscall / LSM hook','#DBEAFE',fs=7)
+    box(ax,1.85,y,1.35,0.72,'OBSERVATION  O(e)\neBPF kprobe / LSM','#DCFCE7',fs=7)
+    box(ax,3.65,y,1.35,0.72,'POLICY DECISION  P(e)\ncondition + metadata','#FEF3C7',fs=7)
+    box(ax,5.35,2.28,1.35,0.48,'ALERT  D(e)=1','#BBF7D0',fs=7.5)
+    box(ax,5.35,1.70,1.35,0.48,'NO ALERT  D(e)=0','#FECACA',fs=7.5)
+    arr(ax,1.40,y+.36,1.85,y+.36); arr(ax,3.20,y+.36,3.65,y+.36)
+    arr(ax,5.00,y+.48,5.35,2.52); arr(ax,5.00,y+.24,5.35,1.94,c=RED)
+    box(ax,0.05,0.85,1.35,0.62,'ATTACKER\nprivileged workload','#FEE2E2',fs=7)
+    arr(ax,0.73,1.47,0.73,y)
+    box(ax,3.25,0.62,2.05,0.82,'TRUST ANCHORS (delegated inputs)\nTB-01 privilege  TB-02 allowlists\nTB-03 telemetry  TB-04 names\nTB-05 cross-layer  TB-06 snapshots','#FFE4E6',fs=6.6)
+    arr(ax,4.28,1.44,4.28,y)
+    ax.text(3.4,0.18,'GAP: O(e)=1 but P(e)=0 because P trusts an anchor the attacker can invalidate',
+            ha='center',fontsize=7.4,fontweight='bold',color=RED)
+
+    # panel (b)
+    ax=fig.add_subplot(gs[1]); ax.set_xlim(0,6.8); ax.set_ylim(0,2.9); ax.axis('off')
+    ax.text(0.03,2.78,'(b) DTB-Audit pipeline',fontsize=9,fontweight='bold',color=BLUE)
+    st=[(0.05,'INPUT\nFalco / Tetragon\n/ Tracee policies','#DBEAFE'),
+        (1.42,'PARSE\nYAML + macro\nexpansion','#DCFCE7'),
+        (2.79,'NORMALISE\nshared observable\nvocabulary','#FEF3C7'),
+        (4.16,'CHECK\nsix trust-anchor\nchecks','#FFE4E6'),
+        (5.53,'SCORE\nTDS → verdict\n+ report','#E0E7FF')]
+    for x,t,c in st: box(ax,x,1.35,1.15,0.95,t,c,fs=7)
+    for i in range(4): arr(ax,st[i][0]+1.15,1.82,st[i+1][0],1.82)
+    box(ax,2.2,0.18,2.4,0.62,'25-technique corpus\ncoverage · gap ratio · CIs','#F3F4F6',fs=7)
+    arr(ax,3.4,0.80,4.7,1.35,c=BLUE,lw=1.0)
+    ax.text(3.4,2.5,'Every finding cites a literal policy fragment; rates are reproducible from checked-in inputs.',
+            ha='center',fontsize=6.8,color='#4B5563')
+
+    fig.savefig(OUT/'fig1_dtb_model.png',dpi=300,facecolor='white',edgecolor='none',bbox_inches='tight',pad_inches=0.04)
+    plt.close(fig)
+
 def f2():
     verdicts=audit['tools']['Falco']['techniques']
     ids=[v['id'] for v in verdicts]; names=[v['name'] for v in verdicts]
