@@ -17,7 +17,7 @@ lead=json.loads((R/'lead_time.json').read_text())
 TOOLS=['Falco','Tetragon','Tracee']
 C=['#2E5B9A','#D97706','#2E8B57']
 BG='#FFFFFF'; GRID='#E5E7EB'; INK='#1F2937'
-BLUE='#2E5B9A'; RED='#B91C1C'
+BLUE='#2E5B9A'; RED='#B91C1C'; MONO='DejaVu Sans Mono'
 
 plt.rcParams.update({
  'font.family':'DejaVu Sans','font.size':11,'axes.labelsize':11,
@@ -195,5 +195,63 @@ def f8():
     ax.legend(frameon=False); clean(ax)
     fig.savefig(OUT/'fig8_ablation.png'); plt.close(fig)
 
-for fn in [f1,f2,f3,f4,f5,f6,f7,f8]: fn()
+def f9():
+    fig=plt.figure(figsize=(6.9,4.4),facecolor='white'); fig.patch.set_edgecolor('none')
+    fig.subplots_adjust(left=0.01,right=0.99,top=0.96,bottom=0.03)
+    gs=fig.add_gridspec(1,3,wspace=0.18)
+
+    def panel(ax,title,x):
+        ax.set_xlim(0,1); ax.set_ylim(0,1); ax.axis('off')
+        ax.add_patch(patches.FancyBboxPatch((0.01,0.03),0.98,0.85,boxstyle='round,pad=0.01,rounding_size=0.02',
+                     lw=0.9,ec='#374151',fc='#F9FAFB'))
+        ax.text(0.03,0.94,title,fontsize=8.2,fontweight='bold',color=BLUE)
+
+    # (a) rule text
+    ax=fig.add_subplot(gs[0]); panel(ax,'(a) shipped rule',0)
+    code=[
+     '- rule: Drop and execute new binary',
+     '  condition:',
+     '    spawned_process',
+     '    and container',
+     '    and proc.is_exe_upper_layer=true',
+     '    and not image in (allowed)',
+     '  priority: CRITICAL',
+    ]
+    for i,l in enumerate(code):
+        col=RED if 'is_exe_upper_layer' in l else INK
+        fw='bold' if 'is_exe_upper_layer' in l else 'normal'
+        ax.text(0.04,0.80-i*0.085,l,fontsize=6.1,fontfamily=MONO,color=col,fontweight=fw)
+
+    # (b) extraction
+    ax=fig.add_subplot(gs[1]); panel(ax,'(b) anchor extraction',1)
+    rows=[
+     ('TB-04','name polarity = negative'),
+     ('TB-02','allowlist exclusion'),
+     ('TB-05','no LSM cross-check'),
+     ('','TDS = 0.16+0.18+0.16'),
+     ('','rule non-robust'),
+    ]
+    for i,(k,v) in enumerate(rows):
+        ax.text(0.04,0.80-i*0.11,k,fontsize=6.3,fontfamily=MONO,fontweight='bold',color=BLUE)
+        ax.text(0.42,0.80-i*0.11,v,fontsize=5.9,fontfamily=MONO,color=INK)
+
+    # (c) hardening
+    ax=fig.add_subplot(gs[2]); panel(ax,'(c) DTB-Harden',2)
+    rows=[
+     'lsmhooks:',
+     '  hook: file_open',
+     '  matchArgs:',
+     '    path: /proc/sys/...',
+     'kprobes:',
+     '  capset, setuid, setns',
+     '-> event-time guard',
+    ]
+    for i,l in enumerate(rows):
+        ax.text(0.04,0.80-i*0.093,l,fontsize=6.0,fontfamily=MONO,color=INK,
+                fontweight='bold' if i in (1,6) else 'normal')
+
+    fig.savefig(OUT/'fig9_code.png',dpi=300,facecolor='white',edgecolor='none',bbox_inches='tight',pad_inches=0.04)
+    plt.close(fig)
+
+for fn in [f1,f2,f3,f4,f5,f6,f7,f8,f9]: fn()
 print('generated',len(list(OUT.glob('fig*.png'))),'figures')
