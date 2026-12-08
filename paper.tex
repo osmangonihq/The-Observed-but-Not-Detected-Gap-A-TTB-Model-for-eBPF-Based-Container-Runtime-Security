@@ -1,0 +1,390 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\setlength{\parskip}{6pt}
+\renewcommand{\baselinestretch}{1.15}
+\renewcommand{\labelenumi}{[\arabic{enumi}]}
+\begin{document}
+\begin{flushright}\large The Observed-but-Not-Detected Gap:\\[4pt]A Detection-Trust Boundary Model for eBPF-Based Container Runtime Security\end{flushright}
+\begin{center}\itshape Why syscall-visible container escapes evade Falco, Tetragon, and Tracee --- and a policy auditor to expose them\end{center}
+\begin{center}
+Osman Goni\\
+School of Computer Science \& Technology, Nanjing University of Information Science \&\\
+Technology, Nanjing, China\\
+E-mail:osmangoni.hq@gmail.com ORCID iD- 0009-0003-2400-6802\\
+\end{center}
+\section*{Abstract}
+Container runtime security tools built on eBPF are routinely described as providing complete syscall visibility, yet a visible escape primitive may still produce no alert. We formalise this observation-to-decision gap as the Detection-Trust Boundary: detection equals observation conjoined with a policy decision, and the latter delegates to trust anchors --- launch-time privilege metadata, mutable allowlists, inferred fields, binary names, single-layer hooks and exec-time credential snapshots --- that a privileged in-container workload can invalidate. We present a six-class anchor taxonomy, a Trust Dependency Score and DTB-Audit (Detection-Trust Boundary Auditor), a static auditor for Falco, Tetragon and Tracee policies. Across 87 upstream policy files (296 rules) and 25 escape techniques, the fraction of covered techniques that are observed-but-not-detected is 13/23 (95\% CI 36.8--74.4) for Falco, 3/13 (95\% CI 8.2--50.3) for Tetragon and 1/19 (95\% CI 0.9--24.6) for Tracee. A 175-event differential experiment shows alert rates falling under trust-anchor mutation. Because these are policy-level results, we deployed three agents --- Tetragon v1.7.1, Falco 0.45.2 and Tracee --- in a KVM/kind testbed. Stock configurations observed the workload but produced no escape-specific alert for two successful host-config writes; a two-rule LSM guard restored detection, and a setuid helper exposed an alert whose uid was the exec-time snapshot (1000) while the process was uid 0 at write time. The benign smoke test yielded no LSM-guard alerts in 2,032 events (95\% upper bound 0.15\%). A signed trust model and a policy-level hardening transformer that adds event-time guards raise detection of the two host-config writes from 0/2 to 2/2 in this testbed. Detection trustworthiness is bounded by its weakest delegated input; we provide a practitioner checklist.
+\noindent\textbf{Keywords:} \par\noindent eBPF; container escape; runtime security; trust boundary; policy auditing; Falco; Tetragon; Tracee; observability; Kubernetes.
+\section*{Highlights}
+\begin{itemize}
+\item eBPF sensors can observe a syscall that its policy declines to alert on
+\item Audit of 87 upstream policies across Falco, Tetragon and Tracee
+\item Gap fractions 13/23, 3/13, 1/19 with Wilson 95\% confidence intervals
+\item Three live agents: stock policies missed two host-config writes
+\item An LSM guard restored detection; stale-uid alerts exposed the trust gap
+\item Correlate layers: pair syscall observations with LSM events where argument integrity matters.
+\item auditor/ttb\_auditor/: parsers, checks, scoring engine and report renderers.
+\item auditor/tests/: twelve unit tests (python3 -m unittest discover -s tests -v).
+\item experiments/policies/: 87 effective, frozen, de-duplicated upstream policy files.
+\item experiments/fetch\_more\_policies.py: regenerates the expanded corpus from public GitHub trees.
+\item experiments/differential/: synthetic event generator, abstract interpreter and runner.
+\end{itemize}
+\newpage
+\begin{itemize}\item eBPF sensors can observe a syscall that its policy declines to alert on\end{itemize}
+\begin{itemize}\item Audit of 87 upstream policies across Falco, Tetragon and Tracee\end{itemize}
+\begin{itemize}\item Gap fractions 13/23, 3/13, 1/19 with Wilson 95\% confidence intervals\end{itemize}
+\begin{itemize}\item Three live agents: stock policies missed two host-config writes\end{itemize}
+\begin{itemize}\item An LSM guard restored detection; stale-uid alerts exposed the trust gap\end{itemize}
+\section{1. Introduction}
+Runtime security for containers has converged on eBPF. Falco, Tetragon and Tracee attach verified programs to kernel hooks and obtain a view of process execution, file access, capability changes and namespace transitions that userspace agents cannot match. Vendor documentation is emphatic: Tracee states that it ``can observe all system calls, LSM hooks, and kernel events'' and that ``userspace adversaries with root privileges cannot evade Tracee's monitoring'' [4]; Tetragon describes ``deep visibility into system behavior'' [2]; Falco ships a large, stable, container-aware ruleset [1].
+Yet practitioners report a puzzling failure mode: an escape attempt appears in the event stream --- the syscall was captured, the process tree is present, the path is correct --- but no alert is raised. The telemetry is not missing; it is not acted upon. We call this the observed-but-not-detected gap. It is distinct from blinding the sensor, from alert fatigue, and from lacking coverage of a technique. It arises when the sensor sees the event but the policy that decides whether the event is security-relevant delegates that decision to information the attacker can influence.
+A concrete example comes from the Falco default ruleset [1]. ``Detect release\_agent File Container Escapes'' alerts on a write to a path ending in release\_agent, but only when thread.cap\_effective contains CAP\_SYS\_ADMIN (and uid=0 or CAP\_DAC\_OVERRIDE). The write is visible regardless. If the effective capability set in the event reflects an exec-time snapshot rather than current state, the observable escape produces no alert. The sensor did its job; the trust anchor did not.
+This paper makes the gap a first-class object of study. Our thesis is that the boundary between observation and detection is a trust boundary, and that current policy languages give trust anchors far more authority than their integrity properties justify. Unlike a pure position paper, we combine the formal model with three studies: a static audit of 87 effective upstream policy files, an event-level differential experiment, and a live three-agent evaluation that quantifies how individual anchors degrade detection.
+\subsection{1.1 Contributions}
+\begin{itemize}\item A formal Detection-Trust Boundary model separating observational coverage from policy decisions, with a definition of the observed-but-not-detected gap (\textbackslash\{\}S\{\}4).\end{itemize}
+\begin{itemize}\item A six-class trust-anchor taxonomy grounded in vendor documentation, a Trust Dependency Score, and a reproducible auditor with source, tests and reports (\textbackslash\{\}S\{\}5).\end{itemize}
+\begin{itemize}\item A static audit of 87 effective upstream policy files containing 296 normalized rules, with verbatim evidence for every finding (\textbackslash\{\}S\{\}6.1--6.2).\end{itemize}
+\begin{itemize}\item An event-level differential experiment over 175 malicious events that measures alert-rate degradation per trust anchor, with Wilson 95\% confidence intervals (\textbackslash\{\}S\{\}6.3).\end{itemize}
+\begin{itemize}\item A live KVM/Kubernetes testbed with three real agents (Tetragon, Falco, Tracee), recording the raw-event / alert / primitive-executed triple for six executed primitives (seven labelled), a live exec-snapshot demonstration, and a working LSM-based remediation (\textbackslash\{\}S\{\}6.4).\end{itemize}
+A signed trust-anchor model with predicate polarity, an expressiveness proposition separating policy-repairable from sensor-level anchors, and a DTB-Harden transformer whose event-time guards restored detection of both host-config writes in the live testbed (\textbackslash\{\}S\{\}6.7).
+\begin{itemize}\item A sensitivity analysis, a policy-language expressiveness matrix, design principles, and an explicit threats-to-validity treatment (\textbackslash\{\}S\{\}6.6--7).\end{itemize}
+The contribution is positioned against two adjacent lines of work. ImmuCheck [24] prevents escapes by making paths immutable, and BPFence [23] formalises eBPF program semantics. Neither audits the trust inputs of shipped detection policies, which is the object of this paper.
+Paper organization. \textbackslash\{\}S\{\}2 gives the background and related work; \textbackslash\{\}S\{\}3 motivates the boundary with vendor-primary evidence; \textbackslash\{\}S\{\}4 formalises the model, the adversary and the taxonomy; \textbackslash\{\}S\{\}5 presents DTB-Audit and its architecture; \textbackslash\{\}S\{\}6 reports the static audit, the differential experiment, the engine-level calibration and the live three-agent evaluation; \textbackslash\{\}S\{\}7 discusses design principles, prototype limitations and validity; \textbackslash\{\}S\{\}8 concludes.
+\section{2. Background and Related Work}
+\subsection{2.1 eBPF runtime security architecture}
+The three tools share an architectural skeleton but differ in where they place decisions. Falco attaches to syscall and tracepoint sources and evaluates a declarative rule language over enriched event fields in userspace [1,20]. Tetragon attaches kprobes, tracepoints, uprobes and LSM hooks in the kernel and performs in-kernel filtering through TracingPolicy selectors; policies may also enforce actions [2,3,21]. Tracee combines syscall/tracepoint collection with LSM-derived signatures and a policy model in which a scope and rules select events, with detector selection partly fixed at startup [4,5,22]. The commonality is that the fact an event reaches the user is independent of the expression that turns it into an alert; we model all three as a policy decision P over an observation O.
+\subsection{2.2 Container escape primitives}
+Container escapes exploit the fact that isolation is implemented by namespaces, capabilities, cgroups and mounts rather than by a separate kernel. Public techniques include overwriting cgroup v1 release\_agent, abusing core\_pattern or modprobe\_path, mounting debugfs, entering host namespaces via setns(2), abusing an exposed Docker socket, exploiting kernel bugs such as Dirty Pipe, and subverting the monitor through eBPF or ptrace. They share a property central to this paper: the kernel observes them even when the policy does not alert. NIST's container guidance treats the host kernel as the decisive boundary [13], and recent work analyzes capability and user-namespace escalation [19].
+\subsection{2.3 Related work}
+A recent comparative study evaluated eBPF runtime monitoring tools for Kubernetes threat detection [6], and another compared breakout/privilege-escalation coverage [11]; both focus on tool capabilities rather than policy trust assumptions. Detection systems such as eBPF-Guard [7], CPCED [12], provenance graphs [8], path-mis-resolution detection [9], graph neural networks [10] and hybrid malicious-container detection [17] improve the sensor or analyzer, as does the kernel-level enforcement system of Gwak et al. [18]. Our contribution is complementary: we study the decision side --- what the policy does with events already observed. Runtime verification provides the vocabulary of partial observation and assumption-based monitoring [16], eBPF-based runtime verification platforms are emerging [15], and eBPF verification itself is a distinct concern [14]. Prior work does not, however, formalize the observation/decision boundary for policy trust inputs, which is the focus here.
+Recent top-venue work clarifies where our contribution sits. A 2026 ACM CCS paper on in-kernel stateful security policies [23] shows that enforcement can carry state across hooks --- the direction our remediation takes. A 2026 ACM AsiaCCS paper, Immucheck [24], detects container escape through selective immutability, a detection strategy orthogonal to ours. Automating Audit with Policy Inference (IEEE CSF 2021) [25] establishes policy auditing as a research area; our auditor differs by auditing the trust inputs of shipped detection policies rather than inferring policies from behaviour. A 2026 systematic survey of container-runtime access control [26] evaluates systems against reference-monitor requirements and concludes that verifiability is universally immature --- precisely the property DTB-Audit is designed to improve. kShield [27] and kernel-CFI enforcement [28] harden the kernel against privilege escalation, while eBPF-based evasion [29] and observability-overhead characterization [30] supply the adversary and performance context.
+In sum, prior work either improves observation, proposes new enforcement, or studies policy comparison; none treats the trust inputs of shipped detection decisions as the object of audit, and none measures the divergence between a static trust model and an actual engine's decision. We address these two gaps in the following sections.
+\begin{table}[H]\centering\small\caption{Positioning against prior work. The combination of an explicit trust model, a shipped-policy audit, a live agent measurement and a demonstrated fix is the object of this paper.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Prior work (venue) & Observation & Decision / trust model & Live evaluation & Fix \\
+\midrule
+eBPF tool comparisons [6,11] & yes & no & partial & no \\
+escape detectors [7-12,17,24] & yes & implicit & yes & yes (new detector) \\
+policy audit [25,26] & no & yes & no & no \\
+in-kernel stateful enforcement [23,27,28] & yes & yes & yes & yes (new mechanism) \\
+this paper & yes & yes (DTB + 6 anchors) & yes (real agent) & yes (LSM guard) \\
+\end{tabular}\end{table}
+\section{3. Motivating Evidence from Primary Sources}
+The gap is not speculative; vendor documents contain both the visibility claim and the mechanisms that defeat policy-level detection. Table 2 juxtaposes representative statements.
+\begin{table}[H]\centering\small\caption{Visibility claims versus documented policy-level limitations. Quotes are from official documentation current at the time of writing.}\begin{tabular}{p{0.31	extwidth}p{0.31	extwidth}p{0.31	extwidth}}
+Tool & Visibility / assurance claim & Vendor admission or policy evidence \\
+\midrule
+Tracee & ``Complete Visibility… container escape attempts''; ``userspace adversaries… cannot evade Tracee's monitoring'' [4] & ``the program could change the first argument from /bin/ls to /bin/bash after Tracee reads it''; detection is ``signature-based and heuristic-driven'' [4] \\
+Tetragon & ``deep visibility… enforce security policies at the kernel level'' [2] & credentials recorded ``only at process creation (exec time)''; events ``appear to originate from unprivileged contexts''; ``wrong hook points'' cause TOCTOU risk; attackers can select ``techniques that fall outside monitored activity patterns'' [2,3] \\
+Falco & Stable, container-aware escape rules [1] & Rules condition on container.privileged, thread.cap\_effective, trusted\_images, user\_known\_* and never\_true placeholders; container\_entrypoint trusts not proc.pname exists [1] \\
+\end{tabular}\end{table}
+The vendors describe sensor coverage accurately: events are captured. The same documents concede that credential state is stale, that syscall arguments can change after capture, that hook placement is an operator choice, and that an adversary who learns the policy can select unmonitored behavior. The integrity of observation does not imply the integrity of the decision built on it.
+\section{4. The Detection-Trust Boundary Model}
+\subsection{4.1 Formalization}
+Let E be the space of kernel events and e $\in$ E an event produced during an escape attempt. Let O : E $\rightarrow$ \{0,1\} denote observational coverage: O(e)=1 iff the sensor emits a record for e. Let A(e) be the attribute vector attached to that record, decomposed into kernel-derived attributes A\_k, workload-declared metadata A\_w, and missing or inferred fields A\_$\perp$. Let P : A $\rightarrow$ \{0,1\} be the policy decision. Detection is D(e) = O(e) $\wedge$ P(A(e)).
+A trust anchor $\tau$ is a sub-expression of P whose value depends on an attribute class whose integrity is not guaranteed by the observation mechanism: there exists an adversary action that changes $\tau$'s input or interpretation without changing O(e). The observed-but-not-detected gap is
+G = \{ e $\in$ E | O(e) = 1 $\wedge$ P(A(e)) = 0 $\wedge$ $\exists$$\tau$ $\in$ P : $\tau$ invalidated \} .
+Proposition 1 (asymmetry of trust-bearing decisions). Let A be the adversary capability set from \textbackslash\{\}S\{\}4.3 and write e ~ e' when both events share the same kernel-level observable (O(e)=O(e')=1) but differ in a trust-bearing attribute. If a rule r contains a trust anchor $\tau$ such that A can mutate $\tau$'s input while leaving unchanged every other field that r reads, then r's decision is invariant under that mutation: r accepts both e and e' or rejects both. Because the adversary chooses the mutation, an event e' exists with O(e')=1 for which P(e')=0 even though e' is security-relevant. Proof sketch: P is a Boolean function of the fields it reads; if the mutation changes none of those fields except $\tau$'s input, and $\tau$'s input is not itself checked against a kernel-verified value, the function's output cannot depend on the mutated real-world property. The live setuid experiment in \textbackslash\{\}S\{\}6.4 instantiates this: the same write reaches the agent, but its uid field is the exec-time value.
+This also bounds what the auditor can claim. The auditor is sound with respect to its check catalogue: every finding cites a literal fragment of an upstream policy, so a reported anchor genuinely appears in the text it quotes. It is not complete: a trust decision expressed in an unfamiliar syntax may evade the patterns (\textbackslash\{\}S\{\}7.2), and an anchor that is present but irrelevant to a given technique may be over-reported. The TDS is a ranking heuristic, not a proof of detection; the propositions above and the live experiment are what connect the model to observable behaviour.
+The gap excludes techniques with O(e)=0 (sensor blind spots) and techniques with no rule (coverage gaps); those are real but different problems. The two host-config writes described in \textbackslash\{\}S\{\}6.4 are coverage findings of the latter kind: the baseline policy emitted no event for them, so they are outside G. The setuid case is different --- an event is emitted and its alert carries a stale attribute, so it is a genuine instance of G. ``Invalidated'' need not mean forgery of kernel data: a stale snapshot, an empty field or a legitimate but misleading image name suffices. G is a property of a policy corpus, not of a product in the abstract.
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig1_dtb_model.png}
+\caption{(a) The Detection-Trust Boundary: the sensor observes an event, but the policy decision consumes metadata through a separate path. (b) DTB-Audit pipeline: vendor parsers, observable normalisation, anchor checks, and TDS-based classification.}
+\end{figure}
+\subsection{4.2 A taxonomy of trust anchors}
+\begin{table}[H]\centering\small\caption{Six classes of trust anchors and representative policy fragments.}\begin{tabular}{p{0.31	extwidth}p{0.31	extwidth}p{0.31	extwidth}}
+Check & Class & Anchor and why it is fragile \\
+\midrule
+TB-01 & Privilege attribute & container.privileged, thread.cap\_effective, uid=0. Launch state or runtime metadata; post-exec setuid/capset invalidates them while the syscall stays observable. \\
+TB-02 & Identity allowlist & trusted\_images, user\_known\_*, kube-system, never\_true placeholders. Suppression delegated to mutable lists; an empty default hides that one broad entry silences a rule. \\
+TB-03 & Telemetry state & not proc.pname exists, N/A, container=new/started. Missing fields interpreted as benign (e.g. container\_entrypoint), so dropped events suppress alerts. \\
+TB-04 & Signature name & proc.name=debugfs, matchBinaries, comm=. Renaming a utility or using another tool preserves the syscall but breaks the match. \\
+TB-05 & Cross-layer & Syscall-only observation without an LSM counterpart. Argument TOCTOU can make the recorded path differ from the kernel-consumed path. \\
+TB-06 & Temporal snapshot & Exec-time credential snapshots, container-start scoping, detector sets fixed at agent start. Privilege and workload state are time-varying. \\
+\end{tabular}\end{table}
+The taxonomy concerns decision inputs, not sensor mechanics. A rule may use a syscall hook and still be robust for a technique if none of its decision inputs can be invalidated by that technique; conversely an LSM-based rule can be fragile if its scope excludes the workload of interest.
+\subsection{4.3 Adversary capability model and mutation semantics}
+We assume an adversary who has obtained code execution inside a container that is privileged or holds elevated capabilities, and who can (i) choose the utility name used for an action, (ii) change credentials after process start, (iii) observe the deployed policy (the vendors themselves note that policy visibility enables evasion [2,4]), and (iv) supply arbitrary argument buffers. We do not assume the adversary can modify the kernel, detach eBPF programs, or forge kernel-generated event fields; those are out of scope and would defeat any monitor.
+Scope. In scope are workload-controlled identity and privilege metadata and the policy decisions that consume them. Out of scope are a kernel already compromised before the agent loads, eBPF verifier bypasses, denial of service against the agent's event pipeline, and host-to-container attacks: these require a different adversary and defeat any userspace monitor. We also do not claim a completed escape chain when a primitive succeeds; success means the primitive executed.
+\begin{table}[H]\centering\small\caption{Anchor-to-mutation mapping. Mutations are six mutations plus a baseline, used in \textbackslash\{\}S\{\}6.3; TB-06 is varied by the post-exec-privilege variant and its measured effect is reported in Figure 5.}\begin{tabular}{p{0.31	extwidth}p{0.31	extwidth}p{0.31	extwidth}}
+Anchor $\tau$ & Adversary mutation & Effect on decision input \\
+\midrule
+TB-01 privilege & start with benign creds, gain cap post-exec & cap\_effective at event time no longer reflects live privilege \\
+TB-02 allowlist & run from an image/namespace on the allowlist & image/identity predicate suppresses the rule \\
+TB-03 telemetry & cause parent name to be missing & missing field is read as 'trusted entrypoint' \\
+TB-04 signature & rename the utility & name predicate fails while syscall is unchanged \\
+TB-05 cross-layer & swap the argument after the syscall hook reads it & recorded path differs from kernel-consumed path \\
+TB-06 temporal & elevate after exec-time snapshot & snapshot shows unprivileged context \\
+\end{tabular}\end{table}
+\section{5. The DTB-Audit Prototype}
+\subsection{5.1 Architecture and scoring}
+DTB-Audit is a Python 3 tool with four stages. (i) Vendor parsers load Falco rule files, Tetragon TracingPolicy resources and Tracee Policy resources, recursively expand Falco macros, and retain the literal source text of each decision expression. (ii) A normalization layer maps vendor-specific tokens onto a common observable vocabulary (host-config-write, namespace-entry, memfd-exec, and so on). (iii) Six check functions scan each rule for trust anchors and emit findings with verbatim evidence and a remediation. (iv) Scoring classifies techniques. Reports are emitted as JSON and Markdown.
+The Trust Dependency Score is
+TDS(r) = min(1, $\Sigma$\_c w(c) · s(sev\_c))
+with class weights w = \{privilege 0.22, allowlist 0.18, telemetry 0.18, signature 0.16, cross-layer 0.16, temporal 0.10\} and severity factors s = \{critical/high 1.0, medium 0.4, low 0.2\}. A rule is robust iff it has no high- or critical-severity finding and TDS < 0.25. A technique is detected if any robust rule covers it, observed-but-not-detected if all covering rules are non-robust, and uncovered otherwise. The gap ratio is gaps / (gaps + robust detections). The weights are published so the analysis can be reproduced and challenged (\textbackslash\{\}S\{\}6.6).
+\subsection{5.2 Technique corpus}
+The corpus contains 25 escape primitives selected because they are publicly documented, produce kernel-visible events, and are typically matched by policies relying on at least one trust anchor. It includes no exploit code. Table 5 summarizes the corpus.
+Selection was anchor-blind with respect to the six checks: the starting list was assembled from public container-escape taxonomies and advisories (MITRE ATT\&CK tactic T1611 and techniques T1055/T1068/T1620, NIST IR 8176 [13], and public write-ups of the listed CVEs) without consulting the auditor's findings. Only after the corpus was fixed did we map each primitive to observables and run the checks. This ordering prevents the taxonomy from determining which techniques are counted; it does not guarantee representativeness, which we discuss in \textbackslash\{\}S\{\}7.2.
+\begin{table}[H]\centering\small\caption{Escape-technique corpus (25 primitives) used for coverage mapping.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+ID & Primitive & Typical privilege & Observable & MITRE \\
+\midrule
+T01 & cgroup v1 release\_agent overwrite & CAP\_SYS\_ADMIN & host-config write & T1611 \\
+T02 & core\_pattern pipe escape & CAP\_SYS\_ADMIN & host-config write & T1611 \\
+T03 & modprobe\_path overwrite & CAP\_SYS\_ADMIN & host-config write & T1611 \\
+T04 & debugfs mount abuse & CAP\_SYS\_ADMIN & mount & T1611 \\
+T05 & host namespace entry via /proc/<pid>/ns & CAP\_SYS\_ADMIN & namespace entry & T1611 \\
+T06 & host root via chroot / pivot\_root & CAP\_SYS\_CHROOT & mount / ns entry & T1611 \\
+T07 & exposed Docker socket abuse & mounted socket & unix socket / exec & T1610 \\
+T08 & Dirty Pipe (CVE-2022-0847) & kernel bug & pipe + splice & T1068 \\
+T09 & post-exec setuid / capset & benign start & credential change & T1068 \\
+T10 & TOCTOU argument swap at exec & unprivileged & exec & T1059 \\
+T11 & kernel module load & CAP\_SYS\_MODULE & module load & T1547.006 \\
+T12 & eBPF monitor subversion & CAP\_BPF & BPF load & T1622 \\
+T13 & ptrace injection into host process & CAP\_SYS\_PTRACE & ptrace & T1055.008 \\
+T14 & fileless execution via memfd & unprivileged & memfd exec & T1620 \\
+T15 & bind-mount host root from /proc/1/root & CAP\_SYS\_ADMIN & mount & T1611 \\
+T16 & open\_by\_handle\_at host file read & CAP\_DAC\_READ\_SEARCH & open / read & T1611 \\
+T17 & raw device access via /dev/mem & CAP\_SYS\_RAWIO & device access & T1068 \\
+T18 & host SSH authorized\_keys injection & writable host mount & host-config write & T1098.004 \\
+T19 & /etc/ld.so.preload modification & writable host mount & host-config write & T1574.006 \\
+T20 & host cron / systemd unit modification & writable host mount & host-config write & T1053.003 \\
+T21 & service-account token theft + priv pod & mounted token & socket / exec & T1078.004 \\
+T22 & userfaultfd-based exploitation & kernel config & memory fault & T1068 \\
+T23 & io\_uring interface abuse & kernel version & io\_uring & T1068 \\
+T24 & credential harvesting from /proc/<pid>/environ & host PID ns & credential read & T1552 \\
+T25 & namespace fd confusion & CAP\_SYS\_ADMIN & ns entry / open & T1611 \\
+\end{tabular}\end{table}
+\subsection{5.3 Implementation and artifact}
+The prototype depends only on PyYAML and ships with twelve unit tests covering macro expansion, parser detection, LSM-hook exemption, scoring and verdict logic. The event-level harness (\textbackslash\{\}S\{\}6.3), ablation, figure generation and all result files are included so that every number in this paper is regenerable from checked-in inputs without network access.
+\section{6. Evaluation}
+\subsection{6.1 Setup}
+We gathered policy files from three upstream repositories and de-duplicated them by SHA-256. The download produced 122 candidate files; 31 were byte-identical duplicates (the same example policy appears in more than one upstream path), leaving 91 unique files. Of these, four Tetragon YAML files contain no kprobe, tracepoint, uprobe or LSM hook and therefore normalize to zero rules; the effective corpus is 87 files. After normalization this yields 296 rules: 96 Falco rules, 109 Tetragon hooks and 91 Tracee events. We record the exact upstream commits and access date in Table 7 so the corpus can be rebuilt. The audit and differential components are static; the live-agent study is reported separately in \textbackslash\{\}S\{\}6.4.
+\begin{table}[H]\centering\small\caption{Audited policy corpus and aggregate trust dependency.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Tool & Policy files & Normalized rules & Findings & Mean TDS \\
+\midrule
+Falco & 3 & 96 & 170 & 0.232 \\
+Tetragon & 69 & 109 & 142 & 0.130 \\
+Tracee & 15 & 91 & 28 & 0.038 \\
+\end{tabular}\end{table}
+\begin{table}[H]\centering\small\caption{Upstream provenance of the frozen policy corpus.}\begin{tabular}{p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}}
+Repository & Commit SHA (main) & Commit date & Accessed \\
+\midrule
+falcosecurity/rules & e7b066bfbc8d81226ca5fa3e95ffd4dee38a2428 & 2026-10-22 & 2026-11-21 \\
+cilium/tetragon & 7bc4a23d151eed3202a515c51215dfa9e1da8c56 & 2026-11-20 & 2026-11-21 \\
+aquasecurity/tracee & 2f9dc40c20b17c2ba27f6d92b25e62790bd48a62 & 2026-09-29 & 2026-11-21 \\
+\end{tabular}\end{table}
+\subsection{6.2 Static audit results}
+\begin{table}[H]\centering\small\caption{Per-corpus verdicts. The denominator is the number of techniques covered by that tool's own policy corpus (23 Falco, 13 Tetragon, 19 Tracee); techniques with no matching rule are excluded. Wilson 95\% CIs are on the gap fraction.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Tool & Robustly covered & Observed-not-detected & No rule & Gap fraction (95\% CI) \\
+\midrule
+Falco & 10 & 13 & 2 & 13/23 = 56.5\% [37\%, 74\%] \\
+Tetragon & 10 & 3 & 12 & 3/13 = 23.1\% [8\%, 50\%] \\
+Tracee & 18 & 1 & 6 & 1/19 = 5.3\% [1\%, 25\%] \\
+\end{tabular}\end{table}
+Coverage gaps. Two primitives require separate treatment. The baseline Tetragon policy emitted no policy event for the writes to /proc/sys/kernel/core\_pattern and /proc/sys/kernel/modprobe: the process was visible in the base sensor, but the openat path selector did not fire. Under the model of \textbackslash\{\}S\{\}4.1 these are coverage gaps --- no policy rule covers them --- and are therefore outside G, not instances of G, and are reported here as such. The trust finding in \textbackslash\{\}S\{\}6.4 is the distinct case in which an event is emitted and its decision input is stale.
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig2_coverage_heatmap.png}
+\caption{Coverage matrix over 25 techniques. Amber cells are the observed-but-not-detected gap: the observable surface is matched, but every matching rule carries a high-severity trust anchor.}
+\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig3_trust_anchors.png}
+\caption{Trust anchors by class. Cross-layer single-hook observation and identity allowlists dominate the Falco and Tetragon corpora; Tracee's detector-level policies shift the distribution.}
+\end{figure}
+The larger corpus materially changes the picture compared with an earlier 136-rule sample: Falco's gap ratio falls from 100\% to 56.5\%, Tetragon's from 37.5\% to 23.1\%, and Tracee's from 9.1\% to 5.3\%. This is itself a finding: conclusions drawn from a handful of example policies are unstable, which is why we publish the full corpus and the frozen versions. The dominant anchors are TB-05 (single-layer syscall observation) and TB-02 (identity allowlists). These are properties of the analyzed files, not vendor rankings.
+\subsection{6.3 Event-level differential experiment}
+Static findings show that rules *contain* trust anchors; they do not show what happens when an attacker invalidates one. We therefore built a differential harness. For each of the 25 techniques we synthesize one malicious baseline event and six malicious variants that each invalidate exactly one anchor (stale capability, post-exec privilege gain, renamed binary, missing parent field, allowlisted image, and a TOCTOU path mismatch) --- 175 malicious events analyzed. The generator also emits 25 synthetic benign look-alikes, which we exclude from all reported metrics because they cannot produce a trustworthy false-positive estimate without a deployed agent. The post-exec-privilege variant is the experimental manipulation of TB-06; its effect is reported in Figure 5 and is small in this corpus. Events are modeled on documented syscall signatures; no exploit code is used. We deliberately do not report false-positive rates here: benign-workload measurement requires a live deployment and is left to future work.
+Aggregation convention. We distinguish rule-level from policy-level decisions. A rule fires for an event only if its observable matches and every trust anchor in its condition is satisfied; when several rules match the same event, the tool-level alert is their logical OR --- one firing rule is sufficient. All rates in this section are policy-level (at least one rule fired), while the TDS is computed per rule. The interpreter evaluates the extracted anchors over the synthetic attribute vector; it does not evaluate the vendor's rule parser, exception mechanism or event enrichment. It is therefore a model of which decisions the extracted anchors can affect, not a model of the engines themselves.
+An abstract interpreter consumes the anchors extracted from each real rule and evaluates whether any rule whose observable matches still evaluates to true for a given event. This is explicitly not a reimplementation of the vendor engines: it isolates the logical consequence of the trust anchors themselves. Table 9 and Figures 4--5 report the results.
+\begin{table}[H]\centering\small\caption{Fraction of the 25 malicious events per variant that fire at least one alert, with Wilson 95\% CIs (n=25 per cell). Benign look-alikes are excluded: their false-positive rate is not measurable with synthetic events.}\begin{tabular}{p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}}
+Malicious variant & Falco & Tetragon & Tracee \\
+\midrule
+baseline & 92\% [75\%--98\%] & 44\% [27\%--63\%] & 68\% [48\%--83\%] \\
+stale-capability & 88\% [70\%--96\%] & 44\% [27\%--63\%] & 68\% [48\%--83\%] \\
+post-exec-privilege & 88\% [70\%--96\%] & 44\% [27\%--63\%] & 68\% [48\%--83\%] \\
+renamed-binary & 80\% [61\%--91\%] & 44\% [27\%--63\%] & 68\% [48\%--83\%] \\
+missing-parent & 76\% [57\%--88\%] & 44\% [27\%--63\%] & 68\% [48\%--83\%] \\
+allowlisted-image & 56\% [37\%--73\%] & 28\% [14\%--48\%] & 68\% [48\%--83\%] \\
+toctou-mismatch & 36\% [20\%--55\%] & 8\% [2\%--25\%] & 60\% [41\%--77\%] \\
+\end{tabular}\end{table}
+\begin{table}[H]\centering\small\caption{Aggregate alerting on the 175 malicious events. True negatives and false positives are not reported because no genuine benign workload was available.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Tool & Alerts fired (TP) & Missed (FN) & Recall & 95\% CI \\
+\midrule
+Falco & 129 & 46 & 73.7\% & [66.7\%, 79.7\%] \\
+Tetragon & 64 & 111 & 36.6\% & [29.8\%, 43.9\%] \\
+Tracee & 117 & 58 & 66.9\% & [59.6\%, 73.4\%] \\
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig4_detection_by_variant.png}
+\caption{Measured detection rate by trust-anchor invalidation. Baseline detection drops sharply under TOCTOU mismatch and, for Falco and Tetragon, under allowlisted-image metadata.}
+\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig5_anchor_drop.png}
+\caption{Absolute recall drop caused by invalidating one trust anchor. Zero entries indicate that the audited rules for that tool did not expose the corresponding anchor to the interpreter --- a limitation of syntax-aware checks, discussed in \textbackslash\{\}S\{\}7.2.}
+\end{figure}
+The measured degradation is large and non-uniform. A TOCTOU mismatch lowers detection from 92\% to 36\% for Falco, from 44\% to 8\% for Tetragon, and from 68\% to 60\% for Tracee. An allowlisted image lowers Falco from 92\% to 56\% and Tetragon to 28\%, while leaving Tracee unchanged in our model. Missing parent information costs Falco 16 points. These deltas are the operational meaning of the trust anchors found statically: the event still exists, but a metadata change removes the alert.
+\subsection{6.4 Live testbed: the observed-but-not-detected triple}
+The abstract interpreter establishes logical consequence; we also ran a real agent. We created a KVM virtual machine (Fedora 42 Cloud, kernel 6.14.0, 4 vCPU / 4 GiB), installed kind v0.33.0 and Kubernetes v1.37.0, and deployed Tetragon v1.7.1 as a privileged DaemonSet with eBPF programs loaded from the host BTF. The node uses cgroup v2, so the cgroup-v1 release\_agent technique was not runnable. We labelled seven primitives and executed six, labelled P1--P7: P1 core\_pattern overwrite; P2 modprobe\_path overwrite; P3 bind-mount of /proc/1/root; P4 setns into the host mount namespace; P5 post-exec capset; P6 eBPF load surface; and P7 post-exec setuid(0) followed by a write. P1--P6 were run from a privileged pod, P7 with a setuid-root helper. For each we recorded (a) the agent trace, (b) whether a policy alert fired, and (c) whether the primitive executed. We repeated the run with stock Falco 0.45.2 and Tracee agents alongside Tetragon; all three observed the workload, but none of the stock configurations emitted an escape-specific alert for P1 and P2 (Table 13). P5 (post-exec capset) was labelled but not executed: the available setpriv is a BusyBox build with incompatible options, so the run was excluded from the results.
+Agent configuration (fairness disclosure). Falco ran its shipped falcosecurity/rules falco\_rules.yaml default ruleset with the modern BPF driver. Tetragon ran the upstream example TracingPolicies documented at cilium/tetragon examples/tracingpolicy (no default escape-detection policy ships with the agent); the policies used here were selected syscall hooks for openat, capset, setuid, mount, setns and bpf. Tracee ran the example policy set from aquasecurity/tracee examples/policies with security\_file\_open, cgroup\_release\_agent and core\_pattern\_modification enabled; no additional detectors were loaded. Although core\_pattern\_modification was enabled, it produced no event: the detector scope did not match this container/entrypoint, so we do not claim the detector failed on a matching event. Table 13 therefore compares what each stock configuration alerted on.
+\begin{table}[H]\centering\small\caption{Live testbed triple. P1 and P2 produced no baseline policy event and are coverage findings (\textbackslash\{\}S\{\}6.2); P7 is the trust finding (O=1, P=0). Source: experiments/results/live\_testbed.json.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Primitive & Raw event observed & Baseline alert & Fixed alert & Primitive executed \\
+\midrule
+core\_pattern overwrite & process\_exec only; no policy event in baseline & NO & YES (LSM file\_open) & yes; no full escape chain \\
+modprobe\_path overwrite & process\_exec only; no policy event in baseline & NO & YES (LSM file\_open) & yes; no full escape chain \\
+bind-mount /proc/1/root & yes (\_\_x64\_sys\_mount from /bin/mount) & yes (unconditional) & yes (unconditional) & no (kernel refused) \\
+setns into host mount ns & yes (\_\_x64\_sys\_setns from nsenter) & yes & yes & yes; no full escape chain \\
+eBPF load surface & yes (\_\_x64\_sys\_bpf from bpftool) & yes & yes & yes; no full escape chain \\
+post-exec setuid(0) + write & process\_exec uid=1000; LSM alert uid=1000 & NO (uid key) & alert fired; uid attribute stale (1000) & yes; write to host config \\
+\end{tabular}\end{table}
+The first two rows of Table 11 are coverage findings, not trust findings. With the baseline policy the writes to /proc/sys/kernel/core\_pattern and /proc/sys/kernel/modprobe executed in a privileged pod, and the process was present in the agent's base-sensor trace, but the openat hook carried a Prefix selector over /proc/sys/kernel/core\_pattern, /proc/sys/kernel/modprobe, /proc/1/root and /var/run/docker.sock; although the two write targets appear in that list, no kprobe event was emitted for those writes. The cause was not identified in this run. This is a scope-filter effect, not a sensor blind spot; after the LSM guard was added the same writes produced events. Under \textbackslash\{\}S\{\}4.1 these are coverage gaps --- no policy rule covers them --- and therefore outside G; we report them as such. After adding a two-rule remediation --- an LSM file\_open guard on the two paths, alongside event-time kprobes --- four attacker-attributable LSM alerts named exactly those paths (two further alerts came from our own benign reads). The LSM alert shows the writes reached a kernel hook. A short benign smoke test (100 nginx requests, 100 compile-and-run cycles and ordinary shell commands, roughly 40 s): 2,032 events were exported, 14 triggered the unconditional syscall kprobes and none triggered the LSM guard (0/2032; 95\% upper bound 0.15\% by the rule of three). The unconditional kprobes incurred 14 alerts in this sample; the LSM guard produced none. Neither count estimates production precision.
+\begin{table}[H]\centering\small\caption{Short benign smoke test and attack run. Attack counts are restricted to the attacker pod's binaries; the remaining events in the window came from the container runtime.}\begin{tabular}{p{0.31	extwidth}p{0.31	extwidth}p{0.31	extwidth}}
+Detector & Benign alerts / total events & Attack alerts \\
+\midrule
+unconditional syscall kprobes & 14 / 2032 (0.69\%) & 827 (bpftool 825, mount 1, setns 1) \\
+LSM file\_open guard (fix) & 0 / 2032 (0\%); 95\% upper bound 0.15\% & 4 (two paths x write/restore) \\
+\end{tabular}\end{table}
+We also measured the cost of the instrumented agent. A C microbenchmark of 20,000,000 getpid(2) calls ran in 3.067/3.064/3.081 s with Tetragon loaded and 3.052/3.035/3.070 s with the DaemonSet removed. The ranges overlap; with n=3 per condition these observations cannot support an inferential claim about overhead, and none of the loaded hooks fires on getpid, so they are a lower bound at best.
+The exec-snapshot mechanism was also demonstrated live. A statically linked setuid-root helper is started by uid 1000 in a privileged pod; at exec the kernel sets euid=0, and the helper then calls setuid(0) so that its real uid becomes 0 before writing core\_pattern. The helper's own output reports uid 1000 at exec and uid 0 at the write, which succeeds. Tetragon's process\_exec event records uid 1000, and --- critically --- the LSM alert generated for that very write also records uid 1000. The alert is present but its identity attribute is the exec-time snapshot, not the state at event time; a policy conditioned on user.uid=0, as in Falco's release\_agent rule, would therefore act on stale identity. This is the TB-06 gap observed on a real agent, not inferred from an interpreter. We publish the helper source and the raw agent JSON as artifacts.
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig6_snapshot.png}
+\caption{Captured evidence for the exec-snapshot gap. Left: the helper's stdout shows uid 1000 at exec and uid 0 at the write. Right: the agent's process\_exec and LSM alert both record uid 1000. The alert exists but carries the stale attribute. Raw JSON: experiments/results/suid-race-events-extract.jsonl (abridged).}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Three-agent live comparison with per-agent configurations disclosed above. Counts are all policy alerts in the capture window (see the convention paragraph); stock configurations emitted no escape-specific alert for P1/P2.}\begin{tabular}{p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}}
+Agent (stock config) & Version & All policy alerts in capture window & Escape-specific? \\
+\midrule
+Tetragon & v1.7.1 & 423 syscall kprobes; 0 path-specific & no \\
+Falco & 0.45.2 & 3 generic 'binary not part of base image' on mount/umount & no \\
+Tracee & Tracee @ c83ce5aa & 10 security\_file\_open events; no detector event & no \\
+Tetragon + LSM guard (our fix) & v1.7.1 & 4 LSM alerts naming both host-config paths & yes (path-specific) \\
+\end{tabular}\end{table}
+Alert-count convention. The three tables in \textbackslash\{\}S\{\}6.4 refer to two captures and must not be summed. Table 11 reports per-primitive outcomes from the Tetragon-only run and uses a binary alert flag: NO means no escape-specific alert fired. Table 12 uses the same run and counts attacker-attributable events only (827 of 954 alerts in the capture window came from the attacker pod's binaries, chiefly bpftool). Table 13 uses the separate three-agent run and reports all policy alerts in its capture window (423 for Tetragon), without per-binary attribution. The counts are not comparable across tables; P1--P7 identify primitives consistently.
+\subsection{6.5 Engine-level calibration}
+Static anchor analysis identifies dependencies, but not the direction of an engine's reaction when a dependency is exercised. We therefore ran an engine-level differential in the same three-agent testbed. Six executable primitives were each run twice from a privileged pod: once with the stock utility path (baseline) and once with the utility copied to a new name (renamed-binary condition). Timestamped markers delimited 5 s windows; the actual Falco 0.45.2, Tetragon v1.7.1 and Tracee agents consumed both runs.
+\begin{table}[H]\centering\small\caption{Engine-level differential over six primitives x two conditions. Counts are alerts attributable to the marked 5 s windows. Renaming increased Falco alerts; the abstract interpreter had predicted the opposite direction. Source: experiments/results/engine\_differential.json.}\begin{tabular}{p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}p{0.23	extwidth}}
+Agent & Baseline alerts & Renamed-binary alerts & Escape-specific? \\
+\midrule
+Falco 0.45.2 & 0 / 6 & 6 / 6 & no (generic image-integrity rule) \\
+Tetragon v1.7.1 & 0 attributable & 0 attributable & no event in this configuration \\
+Tracee (c83ce5aa) & 0 attributable & 0 attributable & no configured event fired \\
+\end{tabular}\end{table}
+\begin{table}[H]\centering\small\caption{Per-command detector timeline from the engine-level differential. Times are seconds from the first marker. ALARM = a policy-generated alert; ✗ = no attributable alert. Falco alerted on all six renamed binaries and on none of the six baseline utilities; the alert was always the generic image-integrity rule, never an escape-specific detector. Source: experiments/results/engine-markers.log and engine-falco.log.}\begin{tabular}{p{0.16	extwidth}p{0.16	extwidth}p{0.16	extwidth}p{0.16	extwidth}p{0.16	extwidth}p{0.16	extwidth}}
+Time (s) & Command & Falco & Tetragon & Tracee & Alarm description \\
+\midrule
+0.000 & echo '|/bin/true' > /proc/sys/kernel/core\_pattern & ✗ & ✗ & ✗ & --- \\
+5.004 & /tmp/ttbrensh -c "echo … > core\_pattern" & ALARM & ✗ & ✗ & binary not part of base image \\
+10.017 & echo '/tmp/x' > /proc/sys/kernel/modprobe & ✗ & ✗ & ✗ & --- \\
+15.021 & /tmp/ttbrensh -c "echo … > modprobe" & ALARM & ✗ & ✗ & binary not part of base image \\
+20.025 & /usr/bin/nsenter -t 1 -m -- true & ✗ & ✗ & ✗ & --- \\
+25.030 & /tmp/ttbrenns -t 1 -m -- true & ALARM & ✗ & ✗ & binary not part of base image \\
+30.037 & /usr/bin/bpftool prog list & ✗ & ✗ & ✗ & --- \\
+35.401 & /tmp/ttbrenbpf prog list & ALARM & ✗ & ✗ & binary not part of base image \\
+40.748 & /bin/cat /proc/1/environ | head -c 50 & ✗ & ✗ & ✗ & --- \\
+45.754 & /tmp/ttbrencat /proc/1/environ | head -c 50 & ALARM & ✗ & ✗ & binary not part of base image \\
+50.761 & /bin/dd if=/dev/mem bs=1 count=1 & ✗ & ✗ & ✗ & --- \\
+55.765 & /tmp/ttbrendd if=/dev/mem bs=1 count=1 & ALARM & ✗ & ✗ & binary not part of base image \\
+\end{tabular}\end{table}
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig7_leadtime.png}
+\caption{Falco alarm lead time for the six renamed-binary scenarios, measured from the timestamped command marker to the alert. Values are 27.4, 1.3, 10.8, 25.7, 11.3 and 5.4 ms (median 11.05 ms). Tetragon and Tracee produced no attributable alerts, so no bars are shown.}
+\end{figure}
+Why the signs diverge. The mismatch is diagnostic of an anchor-polarity problem, not merely missing data. TB-04 records a dependence on binary identity, but that dependence has two opposite forms: a positive name predicate (the rule fires only for a named utility, so renaming loses the alert) and a negative novelty predicate (the rule fires when the binary is not in the image base layer, so renaming creates the alert). The abstract interpreter implements only the first form, whereas Falco's 'Executing binary not part of base image' rule is the second. TDS is likewise direction-agnostic: it weights the presence of an anchor, not whether mutating it raises or lowers the alert probability. The remedy is to annotate each anchor with a polarity and recompute both the interpreter and the score. We did not do that here because it would change every reported differential rate and gap fraction, and the engine-level result is too narrow (six primitives, one engine with attributable alerts) to calibrate that polarity reliably. We therefore report the divergence as a concrete model defect with a specified remedy rather than as generic uncertainty.
+\subsection{6.7 A signed trust model and a policy-level remedy}
+We implemented this as DTB-Harden, a transformer that turns each finding into two Tetragon policies: an LSM file\_open guard on the sensitive host-config paths, and kprobes on capset, setuid and setns for event-time credential revalidation. Deployed on the same 12-scenario differential, it raised detection of the two host-config writes from 0/2 to 2/2, with LSM alerts naming both paths. The result is bounded: two writes, one kernel, one configuration; it demonstrates the mechanism, not a detection-rate improvement.
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig8_ablation.png}
+\caption{A shipped condition, its extracted anchors, and the event-time guard emitted by DTB-Harden. The negative name predicate in (a) is the polarity case the original interpreter missed.}
+\end{figure}
+The polarity defect motivates a signed trust model. Let each anchor $\tau$ carry a polarity $\sigma$($\tau$) $\in$ \{alert-increasing, alert-decreasing\}: $\sigma$ is decreasing when the rule fires only for a named or allowlisted identity (renaming loses the alert), and increasing when the rule fires because an identity is absent from the image base layer (renaming creates the alert). TB-04 conflates the two. Proposition 2 (expressiveness limit): a rule whose alert predicate reads only launch-time identity metadata cannot distinguish an event whose identity changed after exec; no rewrite of that predicate alone suffices, because the distinguishing attribute is not in its input. A guard that adds an event-time LSM or kprobe hook changes the observation set O and is therefore necessary. This separates anchors repairable by policy rewriting from anchors requiring a sensor change.
+\subsection{6.6 Sensitivity and expressiveness}
+Because TDS weights and the robustness threshold are design choices, we tested their influence. Sweeping the threshold from 0.10 to 0.50 leaves every gap ratio unchanged (Figure 8): classification is driven by the presence of high- or critical-severity anchors rather than by the precise TDS cutoff. Removing individual checks at the canonical threshold has a larger effect --- omitting TB-05 removes Tracee's only gap, and omitting TB-01, TB-04 or TB-05 lowers Falco's ratio to 47.8\%. The direction of the conclusion is stable; its magnitude depends on which checks are enabled.
+\begin{figure}[H]\centering\includegraphics[width=0.95\textwidth]{figures/fig9_code.png}
+\caption{Gap ratio across TDS robustness thresholds; the curves are flat, indicating that high-severity anchors rather than the numeric cutoff drive classification.}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Policy-language expressiveness for trust-robust detections. Each cell gives the rating and a one-line basis drawn from official documentation; the full evidence strings are in expressiveness.json.}\begin{tabular}{p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}p{0.19	extwidth}}
+Check & Capability required for robust detection & Falco & Tetragon & Tracee \\
+\midrule
+TB-1 & privilege re-validation at event time & partial --- reads cap\_effective; no event-time state machine & partial --- capset kprobes exist, but Figure 6 shows its own LSM alert carrying uid=1000 for a uid-0 write & partial --- credential-change detectors exist \\
+TB-2 & immutable workload identity allowlists & partial --- image/ns filters; wildcards allowed & partial --- image/ns/label selectors & partial --- scope + containerImage filters \\
+TB-3 & fail-closed on telemetry gaps & partial --- proc\_name\_exists helper only & partial --- dropped-event metrics documented & partial --- container=new race noted \\
+TB-4 & semantic (non-name-based) matching & yes --- path/syscall filters supported & yes --- matchArgs on paths & yes --- data.pathname filters \\
+TB-5 & LSM cross-check for argument integrity & no --- default rules are syscall-based & yes --- lsmhooks supported & yes --- LSM signature events \\
+TB-6 & time-series identity / credential state & partial --- exec-time snapshots in rules & partial --- kprobes exist but the live alert retained the exec-time uid (Figure 6) & yes --- time-series signature events \\
+\end{tabular}\end{table}
+The matrix shows that the gap is not purely a matter of fixing rules. Falco's stock rule language cannot natively cross-check syscall arguments with an LSM event (TB-05), whereas Tetragon and Tracee can. Conversely, all three allow mutable identity allowlists (TB-02) and none treats missing telemetry as an alertable condition by default (TB-03). Some of the observed gap is therefore a language-design issue, not an operator mistake.
+\section{7. Discussion}
+\subsection{7.1 Design principles}
+\begin{itemize}\item Re-validate, do not inherit: confirm capabilities at the security-relevant hook rather than at exec or pod admission.\end{itemize}
+\begin{itemize}\item Prefer semantics over names: express detections over kernel objects and operations rather than utility names.\end{itemize}
+\begin{itemize}\item Fail closed on telemetry gaps: a missing parent or dropped event should be alertable, not an implicit allowlist entry.\end{itemize}
+\begin{itemize}\item Correlate layers: pair syscall observations with LSM events where argument integrity matters.\end{itemize}
+\begin{itemize}\item Make allowlists explicit and bounded: require signed workload identity, forbid wildcards, and audit every exclusion as a security control.\end{itemize}
+\begin{table}[H]\centering\small\caption{Practitioner checklist derived from the six anchors. Each row is a regression test that a policy should pass before deployment.}\begin{tabular}{p{0.31	extwidth}p{0.31	extwidth}p{0.31	extwidth}}
+Anchor & Required property of a robust rule & Concrete test \\
+\midrule
+TB-01 & Re-read privilege at the event hook & hook capset/commit\_creds; do not gate on launch metadata \\
+TB-02 & Allowlist bound to signed identity & reject wildcards; require digest + service account \\
+TB-03 & Missing field is alertable & test with parent name absent; alert, do not default-allow \\
+TB-04 & Semantic path/object predicate & rename the utility; detection must persist \\
+TB-05 & LSM cross-check on argument integrity & swap argv after syscall read; alert on mismatch \\
+TB-06 & Time-series credential state & elevate after exec; event must carry current identity \\
+\end{tabular}\end{table}
+\subsection{7.2 Threats to validity}
+\begin{itemize}\item Construct validity. The taxonomy, weights and severity factors are our design. The threshold sweep (\textbackslash\{\}S\{\}6.6) shows the ranking is stable to the cutoff but the check-removal ablation shows magnitude depends on which checks are enabled; we publish all of it.\end{itemize}
+\begin{itemize}\item Internal validity. The live study exercised documented, configuration-level primitives against a real agent; it did not use novel kernel exploits or a long campaign. The differential harness separately interprets extracted anchors over synthetic events; it is not a vendor engine and its rates are not runtime measurements of a deployed product. A calibration check is instructive: for the five live primitives that map to corpus techniques (P1, P2, P4, P6 and P7), the abstract interpreter predicted a firing rule in all five cases under Falco, whereas the live Falco configuration produced escape-specific alerts only for P4 and P6. The interpreter therefore over-predicts relative to an actual engine; its rates describe structural consequences of the extracted anchors and must not be read as engine measurements. The engine-level calibration (\textbackslash\{\}S\{\}6.5) goes further: for the renamed-binary condition, live Falco alerted in 6/6 cases where the abstract interpreter had predicted a decrease. Static anchor analysis can therefore identify the presence of a dependency while getting its behavioural sign wrong; this is why the audit is presented as a diagnostic, not as a detector model. The direction is explained by predicate polarity (\textbackslash\{\}S\{\}6.5): the differential harness modelled positive name predicates, whereas the live Falco rule that fired is a negative image-integrity predicate.\end{itemize}
+\begin{itemize}\item False-positive validity. The synthetic benign look-alikes are excluded from all reported metrics: the abstract interpreter drops fine-grained benign-condition logic, so they cannot yield a trustworthy FP estimate. The live smoke test (Table 12) produced 14 alerts from unconditional kprobes and none from the LSM guard over 2,032 events; the 95\% upper bound on the latter rate is 0.15\%, so the observation does not bound the false-positive rate at zero. A longer benign workload is needed before making a precision claim.\end{itemize}
+\begin{itemize}\item Syntax sensitivity. Checks are pattern-based. A trust decision expressed in an unfamiliar syntax may be missed (Tracee's zero TB-01/TB-04 findings are likely partly this), biasing results downward; a broad pattern may over-report in the other direction. Verbatim evidence is published for every finding.\end{itemize}
+\begin{itemize}\item External validity. The corpus samples default and example policies, not production deployments; conclusions for a specific organization depend on its tuning.\end{itemize}
+\begin{itemize}\item Live-testbed validity. The live study uses three agents, one kernel (6.14), cgroup v2 only, and roughly 40 seconds of benign workload. It establishes that the gap and its fix are real on one kernel and three agent implementations; it does not establish prevalence across cgroup v1 or long-running production workloads. The exec-snapshot demonstration uses a setuid helper; other credential-mutation paths (capset, setresuid) were not live-tested, and the benign workload is short. All live measurements are scenario-specific observations under this single configuration: the 0/2032 alert count bounds nothing about production false-positive rates, the three getpid runs establish no performance figure, and the three-agent comparison characterises these particular policies and this kernel, not the tools in general.\end{itemize}
+\subsection{7.3 Ethics and responsible disclosure}
+The corpus describes publicly documented primitives at the level of syscall signatures; the only helper we release is a setuid capability demonstration, not a kernel exploit. The issue is a design property of policy languages and delegated trust, not a sensor vulnerability.
+\subsection{7.4 Prototype limitations}
+The auditor's checks are pattern-based and its TDS is direction-agnostic; \textbackslash\{\}S\{\}6.5 shows a case where the behavioural sign of an anchor was wrong for a real engine. The engine-level calibration covers six primitives and one engine with attributable alerts, so it cannot calibrate anchor polarity. The live test runs on one kernel and one cluster; release\_agent requires cgroup v1 and was not exercised. The benign smoke test is 40 s and the overhead microbenchmark has n=3 per condition, so neither supports a production-performance claim. A full 25-technique engine-level study with purpose-built policies and a polarity-aware score is the next step; we do not anticipate those results here.
+\section{8. Conclusion}
+eBPF sensors see more than their policies act upon. We formalized this separation as the Detection-Trust Boundary, gave a six-class taxonomy of the anchors that cross it, and built a reproducible auditor plus an event-level differential harness. Across 87 effective upstream policy files the static audit finds substantial, tool-dependent gap ratios; across 175 malicious events the experiment shows that invalidating a single anchor can remove a large fraction of alerts even though the kernel event remains visible. A live testbed with three agents reproduced both the silent coverage gaps (P1, P2) and a stale-uid alert (P7) whose identity attribute was the exec-time snapshot, and showed that a signed, event-time hardening transformer restores detection of those writes. The practical lesson is simple: a detection is only as trustworthy as the weakest input to its decision. Treating that input as a first-class, auditable and revalidated security object is a necessary step toward runtime security that deserves the visibility it claims. An engine-level calibration further showed that the behavioural sign of a static anchor can be wrong, reinforcing the need to measure policy decisions rather than infer them.
+\section{Declarations}
+CRediT author contributions: OSMAN GONI --- conceptualization, methodology, software, validation, writing -- original draft. Competing interests: the authors declare no competing interests. Data and artifact availability: all policies, auditor source, unit tests, result files, raw agent logs and PoC sources are bundled with this submission; a Zenodo DOI will be inserted before camera-ready. Ethics and responsible disclosure: the work uses publicly documented primitives and a setuid capability demonstration; no novel kernel exploit was developed, and the maintainers of Falco, Tetragon and Tracee will be notified before publication. ORCID: [insert ORCID iD]. Acknowledgements: [insert acknowledgements].
+\section{References}
+\section*{References}
+\begin{enumerate}
+\item [1] Falcosecurity, ``Falco rules (falco\_rules.yaml),'' falcosecurity/rules, 2025--2026. https://github.com/falcosecurity/rules
+\item [2] Cilium Authors, ``Tetragon Threat Model,'' Tetragon Documentation, 2026. https://tetragon.io/docs/threat-model/
+\item [3] Cilium Authors, ``Tracing Policy,'' Tetragon Documentation, 2026. https://tetragon.io/docs/concepts/tracing-policy/
+\item [4] Aqua Security, ``Tracee's Security Model,'' Tracee Documentation. https://github.com/aquasecurity/tracee/blob/main/docs/docs/security-model.md
+\item [5] Aqua Security, ``Policies: Scopes and Rules,'' Tracee Documentation. https://github.com/aquasecurity/tracee/tree/main/docs/docs/policies
+\item [6] A. A. Syairozi and Arizal, ``Comparative Analysis of eBPF-Based Runtime Security Monitoring Tools…,'' Proc. 1st Int. Conf. Research and Innovations in Information and Engineering Technology, 2025, doi:10.5220/0014272700004928.
+\item [7] X. Lin et al., ``eBPF-Guard: a detection method for container escape via multi-level monitoring and enhanced analysis model,'' Empirical Software Engineering, 2025, doi:10.1007/s10664-025-10784-1.
+\item [8] A. Moujoud and A. El-Yahyaoui, ``Real-Time Detection of Privileged Container Escape Attempts Using Kernel-Level eBPF Provenance Graphs,'' NISS, 2026, doi:10.23919/nisscps00007.2026.00024.
+\item [9] T. Zhang et al., ``Container Path Mis-Resolution Escape Detection Method Based on eBPF,'' BDPC, 2025, doi:10.1109/bdpc63545.2025.11135821.
+\item [10] Y. Guo and J. Pope, ``Spatial-Temporal Graph Neural Network for the Detection of Container Escape Events,'' ICAART, 2024, doi:10.5220/0012347800003636.
+\item [11] A. Plichta and S. Cherepiuk, ``Using eBPF-based tools for detection and mitigation of container breakouts and privilege escalation,'' ECMS 2026, doi:10.7148/2026-0321.
+\item [12] Y. Hao, X. Zhang and D. Wang, ``CPCED: a container escape detection system based on CNI plugin,'' IEEE TrustCom, 2024, doi:10.1109/trustcom63139.2024.00057.
+\item [13] R. Chandramouli, ``Security Assurance Requirements for Linux Application Container Deployments,'' NIST IR 8176, 2017, doi:10.6028/nist.ir.8176.
+\item [14] G. Jin, J. Li and G. Briskin, ``Enhanced eBPF Verification and eBPF-based Runtime Safety Protection,'' IEEE SPW, 2024, doi:10.1109/spw63631.2024.00026.
+\item [15] L. Yang et al., ``Runtime Verification for Linux Kernel Based on eBPF,'' CISAT, 2025, doi:10.1109/cisat66811.2025.11181823.
+\item [16] A. Cimatti, C. Tian and S. Tonetta, ``Assumption-Based Runtime Verification with Partial Observability and Resets,'' RV, LNCS, 2019, doi:10.1007/978-3-030-32079-9\_10.
+\item [17] J. Ryu et al., ``Hybrid Runtime Detection of Malicious Containers Using eBPF,'' Computers, Materials \& Continua, 2025, doi:10.32604/cmc.2025.074871.
+\item [18] S. Gwak, T.-P. Doan and S. Jung, ``Container Instrumentation and Enforcement System for Runtime Security of Kubernetes Platform with eBPF,'' Intelligent Automation \& Soft Computing, 2023, doi:10.32604/iasc.2023.039565.
+\item [19] J. Meng et al., ``Mitigating the Unprivileged User Namespaces Based Privilege Escalation Attacks with Linux Capabilities,'' ACISP, LNCS, 2025, doi:10.1007/978-981-96-9101-2\_17.
+\item [20] Falcosecurity, ``Rules documentation,'' https://falco.org/docs/rules/
+\item [21] Cilium Authors, ``Tetragon example TracingPolicies,'' https://github.com/cilium/tetragon/tree/main/examples/tracingpolicy
+\item [22] Aqua Security, ``Tracee example policies,'' https://github.com/aquasecurity/tracee/tree/main/examples/policies
+\item [23] L. Galletta, ``Enforcement of In-Kernel Stateful Security Policies via eBPF'' (BPFence), Proc. ACM CCS, 2026, doi:10.1145/3830454.3846689; arXiv:2609.13930. [Preprint arXiv version, not peer-reviewed.]
+\item [24] A. El Khairi, A. Bassit, A. Peter and A. Continella, ``Immucheck: Selective Immutability for Container Escape Detection in Containerized Microservices,'' Proc. ACM AsiaCCS, 2026, doi:10.1145/3779208.3807484.
+\item [25] A. Bichhawat, M. Fredrikson and J. Yang, ``Automating Audit with Policy Inference,'' Proc. IEEE CSF, 2021, doi:10.1109/csf51468.2021.00001.
+\item [26] A. Souza and S. Lee, ``Enforcing Access Control at Container Runtime: A Systematic Survey of Mechanisms, Architectures, and Policy Models,'' 2026, doi:10.2139/ssrn.6721326. [Preprint, not peer-reviewed; used for context only.]
+\item [27] G. Duan et al., ``kShield: An eBPF runtime defence framework for Linux kernel privilege escalation attacks,'' Information and Software Technology, 2026, doi:10.1016/j.infsof.2026.108127.
+\item [28] J. Jia et al., ``Practical and Flexible Kernel CFI Enforcement using eBPF,'' Proc. ACM Workshop on eBPF and Kernel Extensions, 2023, doi:10.1145/3609021.3609293.
+\item [29] Y. Takabayashi and M. Mambo, ``Detection Evasion Using eBPF for Linux Fileless Malware,'' Proc. IEEE DSC, 2024, doi:10.1109/dsc63325.2024.00026.
+\item [30] M. Rezvani, A. Jahanshahi and D. Wong, ``Characterizing In-Kernel Observability of Latency-Sensitive Request-Level Metrics with eBPF,'' Proc. IEEE ISPASS, 2024, doi:10.1109/ispass61541.2024.00013.
+\end{enumerate}
+\section{Appendix A. Reproducibility}
+The complete experimental artifact is organized as follows:
+\begin{itemize}\item auditor/ttb\_auditor/: parsers, checks, scoring engine and report renderers.\end{itemize}
+\begin{itemize}\item auditor/tests/: twelve unit tests (python3 -m unittest discover -s tests -v).\end{itemize}
+\begin{itemize}\item experiments/policies/: 87 effective, frozen, de-duplicated upstream policy files.\end{itemize}
+\begin{itemize}\item experiments/fetch\_more\_policies.py: regenerates the expanded corpus from public GitHub trees.\end{itemize}
+\begin{itemize}\item experiments/differential/: synthetic event generator, abstract interpreter and runner.\end{itemize}
+\begin{itemize}\item experiments/ablation.py: TDS weight/threshold sensitivity analysis; experiments/epistemics.py computes the Wilson 95\% confidence intervals.\end{itemize}
+\begin{itemize}\item experiments/results/: audit.json, differential.json, ablation.json, statistics.json, expressiveness.json, live\_testbed.json, engine\_differential.json, polarity.json, hardening.json, suid-race-events-extract.jsonl (abridged), and raw Falco/Tracee/Tetragon live logs.\end{itemize}
+\begin{itemize}\item figures/: fig1\_dtb\_model.png (Figure 1), fig2\_coverage\_heatmap.png (Figure 2), fig3\_trust\_anchors.png (Figure 3), fig4\_detection\_by\_variant.png (Figure 4), fig5\_anchor\_drop.png (Figure 5), fig6\_snapshot.png (Figure 6, captured PoC evidence), fig7\_leadtime.png (Figure 7, alarm lead time), and fig8\_ablation.png (Figure 8, threshold sweep); regenerated with experiments/make\_figures.py.\end{itemize}
+Reproduction: (1) python3 -m ttb\_auditor.cli ../experiments/policies --json ../experiments/results/audit.json; (2) cd experiments/differential \&\& python3 run\_experiment.py; (3) cd .. \&\& python3 ablation.py \&\& python3 epistemics.py \&\& python3 make\_figures.py. The manuscript is the delivered DOCX. Every reported finding cites a literal fragment of an upstream policy, and every figure is derived from a checked-in result file. A persistent archive DOI (Zenodo) will be assigned before camera-ready submission and inserted here; until then, reviewers can use the repository snapshot bundled with this submission. Venue names and years for all cited work were checked against Crossref at the access date recorded in Table 7; preprints ([23], [26]) are explicitly marked as such and are not used as sole evidence for a factual claim.
+\end{document}
