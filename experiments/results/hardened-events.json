@@ -1,0 +1,62 @@
+{
+ "schema": "ttb-hardened-events/1.0",
+ "source": "tetragon_fixed_events.log (filtered to process_lsm file_open events)",
+ "note": "Abridged extract: the guard is file_open, so it records reads and writes alike. The full VM trace was lost when the disk was reclaimed.",
+ "count": 6,
+ "events": [
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "uid": null
+  },
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "uid": null
+  },
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "uid": null
+  },
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/modprobe"
+   ],
+   "uid": null
+  },
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/modprobe"
+   ],
+   "uid": null
+  },
+  {
+   "event": "process_lsm",
+   "policy": "ttb-lsm-guard",
+   "binary": null,
+   "paths": [
+    "/proc/sys/kernel/modprobe"
+   ],
+   "uid": null
+  }
+ ]
+}

@@ -1,16 +1,10 @@
-# Python
+# bulky or non-source artefacts
+*.docx
+*.tex
+*.qcow2
+*.img
+*.iso
 __pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-
-# VM runtime state (not published)
-vm/*.qcow2
-vm/*.iso
-vm/*.log
-vm/*.pid
+*.pyc
 vm/images/
-
-# OS / editor
 .DS_Store
-*.swp

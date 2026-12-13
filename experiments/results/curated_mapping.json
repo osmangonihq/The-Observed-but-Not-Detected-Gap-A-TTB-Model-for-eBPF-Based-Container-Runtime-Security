@@ -1,0 +1,244 @@
+{
+ "schema": "ttb-mapping/1.0",
+ "method": "manual adjudication of every observable-class candidate pair",
+ "tools": {
+  "Falco": {
+   "covered": 14,
+   "detected": 2,
+   "gap": 12,
+   "gap_ratio": 0.8571,
+   "techniques": [
+    {
+     "id": "T01",
+     "rules": [
+      "Detect release_agent File Container Escapes"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T04",
+     "rules": [
+      "Debugfs Launched in Privileged Container"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T05",
+     "rules": [
+      "Change thread namespace"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T09",
+     "rules": [
+      "Non sudo setuid"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T11",
+     "rules": [
+      "Linux Kernel Module Injection Detected"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T12",
+     "rules": [
+      "BPF Program Not Profiled"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T13",
+     "rules": [
+      "PTRACE attached to process",
+      "PTRACE anti-debug attempt"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T14",
+     "rules": [
+      "Fileless execution via memfd_create"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T15",
+     "rules": [
+      "Mount Launched in Privileged Container",
+      "Launch Sensitive Mount Container"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T17",
+     "rules": [
+      "Privileged Container Device Access"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T18",
+     "rules": [
+      "Adding ssh keys to authorized_keys"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T20",
+     "rules": [
+      "Schedule Cron Jobs"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T22",
+     "rules": [
+      "Unprivileged Delegation of Page Faults Handling to a Userspace Process"
+     ],
+     "robust": false
+    },
+    {
+     "id": "T24",
+     "rules": [
+      "Read environment variable from /proc files"
+     ],
+     "robust": false
+    }
+   ],
+   "direct_precision": 0.2,
+   "direct_recall": 1.0,
+   "class_precision": 0.077,
+   "class_recall": 1.0
+  },
+  "Tetragon": {
+   "covered": 6,
+   "detected": 6,
+   "gap": 0,
+   "gap_ratio": 0.0,
+   "techniques": [
+    {
+     "id": "T06",
+     "rules": [
+      "sys-pivot-root/kprobes[0]:sys_pivot_root"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T09",
+     "rules": [
+      "commit-creds/kprobes[0]:commit_creds",
+      "process-creds-changed/kprobes[0]:commit_creds",
+      "process-creds-changed/kprobes[0]:commit_creds",
+      "process.credentials.changes.at.syscalls/kprobes[0]:sys_setuid",
+      "syscalls/kprobes[0]:sys_setuid"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T11",
+     "rules": [
+      "monitor-kernel-modules/kprobes[2]:do_init_module"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T12",
+     "rules": [
+      "bpf/kprobes[0]:bpf_check"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T13",
+     "rules": [
+      "syscalls/kprobes[0]:sys_ptrace"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T15",
+     "rules": [
+      "syscalls/kprobes[0]:sys_mount"
+     ],
+     "robust": true
+    }
+   ],
+   "direct_precision": 0.474,
+   "direct_recall": 1.0,
+   "class_precision": 0.231,
+   "class_recall": 1.0
+  },
+  "Tracee": {
+   "covered": 8,
+   "detected": 8,
+   "gap": 0,
+   "gap_ratio": 0.0,
+   "techniques": [
+    {
+     "id": "T01",
+     "rules": [
+      "signature-events/cgroup_release_agent"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T02",
+     "rules": [
+      "signature-events/core_pattern_modification"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T07",
+     "rules": [
+      "signature-events/docker_abuse"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T09",
+     "rules": [
+      "extend-default-policy/setuid"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T11",
+     "rules": [
+      "signature-events/kernel_module_loading"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T13",
+     "rules": [
+      "signature-events/ptrace_code_injection"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T14",
+     "rules": [
+      "signature-events/fileless_execution"
+     ],
+     "robust": true
+    },
+    {
+     "id": "T15",
+     "rules": [
+      "signature-events/disk_mount"
+     ],
+     "robust": true
+    }
+   ],
+   "direct_precision": 0.545,
+   "direct_recall": 0.75,
+   "class_precision": 0.16,
+   "class_recall": 1.0
+  }
+ }
+}

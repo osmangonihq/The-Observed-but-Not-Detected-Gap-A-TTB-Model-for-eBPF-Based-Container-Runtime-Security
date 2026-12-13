@@ -1,0 +1,23 @@
+{
+ "schema": "ttb-interrater/1.0",
+ "n": 119,
+ "observed_agreement": 0.882,
+ "kappa": 0.712,
+ "disagreements": [
+  "Q16",
+  "Q23",
+  "Q44",
+  "Q60",
+  "Q65",
+  "Q72",
+  "Q84",
+  "Q85",
+  "Q86",
+  "Q91",
+  "Q93",
+  "Q96",
+  "Q98",
+  "Q99"
+ ],
+ "note": "second annotator blind to the curated mapping over all curated positives plus a stratified negative sample"
+}

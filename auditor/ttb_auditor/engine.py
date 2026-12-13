@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .checks import CHECKS
-from .corpus import TECHNIQUES
+from .corpus import TECHNIQUES, direct_hints
 from .model import RuleAudit, TechniqueVerdict, ToolAudit
 from .parsers import parse_file
 
@@ -44,7 +44,17 @@ def audit_directory(policies_dir: Path) -> dict[str, ToolAudit]:
                 ra for ra in audits
                 if ra.rule.observables & set(technique.observables)
             ]
-            verdicts.append(TechniqueVerdict(technique=technique, covering_rules=covering))
+            hints = direct_hints(technique.id)
+            if hints:
+                direct = [
+                    ra for ra in covering
+                    if any(h in (ra.rule.raw or "").lower() or h in ra.rule.name.lower()
+                           for h in hints)
+                ]
+            else:
+                direct = list(covering)
+            verdicts.append(TechniqueVerdict(
+                technique=technique, covering_rules=covering, direct_rules=direct))
         results[tool] = ToolAudit(
             tool=tool,
             source_files=sources[tool],

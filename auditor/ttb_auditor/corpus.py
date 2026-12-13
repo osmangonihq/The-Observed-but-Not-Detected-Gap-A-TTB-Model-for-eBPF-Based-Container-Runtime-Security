@@ -365,3 +365,39 @@ def corpus_summary() -> dict[str, int]:
         "cve_linked": sum(t.cve is not None for t in TECHNIQUES),
         "observable_classes": len({o for t in TECHNIQUES for o in t.observables}),
     }
+
+
+# Tokens that identify the specific object a technique targets. A rule covers a
+# technique directly only if its text mentions one of these tokens. Techniques
+# with no hint are behavioural and cannot be matched more precisely than class.
+PATH_HINTS: dict[str, tuple[str, ...]] = {
+    "T01": ("release_agent", "cgroup"),
+    "T02": ("core_pattern", "core pattern"),
+    "T03": ("modprobe",),
+    "T04": ("debugfs",),
+    "T05": ("/proc", "nsenter", "setns"),
+    "T06": ("pivot_root", "chroot", "chroot("),
+    "T07": ("docker.sock", "dockersock", "docker sock"),
+    "T08": ("splice", "pipe"),
+    "T09": ("setuid", "capset", "commit_creds"),
+    "T10": (),
+    "T11": ("init_module", "finit_module", "module"),
+    "T12": ("bpf",),
+    "T13": ("ptrace",),
+    "T14": ("memfd",),
+    "T15": ("mount", "bind"),
+    "T16": ("open_by_handle_at", "handle"),
+    "T17": ("/dev/mem", "dev/mem"),
+    "T18": ("authorized_keys",),
+    "T19": ("ld.so.preload", "preload"),
+    "T20": ("cron", "systemd"),
+    "T21": ("token", "serviceaccount"),
+    "T22": ("userfaultfd",),
+    "T23": ("io_uring",),
+    "T24": ("/proc", "environ"),
+    "T25": (),
+}
+
+
+def direct_hints(technique_id: str) -> tuple[str, ...]:
+    return PATH_HINTS.get(technique_id, ())

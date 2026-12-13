@@ -162,6 +162,19 @@ class RuleAudit:
 class TechniqueVerdict:
     technique: Technique
     covering_rules: list[RuleAudit] = field(default_factory=list)
+    direct_rules: list[RuleAudit] = field(default_factory=list)
+
+    @property
+    def direct_covered(self) -> bool:
+        return bool(self.direct_rules)
+
+    @property
+    def direct_classification(self) -> str:
+        if not self.direct_covered:
+            return "no-direct-rule"
+        if any(r.robust for r in self.direct_rules):
+            return "detected"
+        return "observed-not-detected"
 
     @property
     def covered(self) -> bool:
@@ -214,6 +227,23 @@ class ToolAudit:
     @property
     def uncovered_count(self) -> int:
         return sum(v.classification == "no-rule" for v in self.verdicts)
+
+    @property
+    def direct_gap_count(self) -> int:
+        return sum(v.direct_classification == "observed-not-detected" for v in self.verdicts)
+
+    @property
+    def direct_detected_count(self) -> int:
+        return sum(v.direct_classification == "detected" for v in self.verdicts)
+
+    @property
+    def direct_uncovered_count(self) -> int:
+        return sum(v.direct_classification == "no-direct-rule" for v in self.verdicts)
+
+    @property
+    def direct_gap_ratio(self) -> float:
+        denom = self.direct_gap_count + self.direct_detected_count
+        return self.direct_gap_count / denom if denom else 0.0
 
     @property
     def gap_ratio(self) -> float:

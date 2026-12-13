@@ -23,6 +23,12 @@ def to_dict(results: dict[str, ToolAudit]) -> dict:
             "finding_count": len(audit.findings),
             "mean_tds": round(audit.mean_tds, 4),
             "gap_ratio": round(audit.gap_ratio, 4),
+            "direct_gap_ratio": round(audit.direct_gap_ratio, 4),
+            "direct_counts": {
+                "detected": audit.direct_detected_count,
+                "observed_not_detected": audit.direct_gap_count,
+                "no_direct_rule": audit.direct_uncovered_count,
+            },
             "counts": {
                 "detected": audit.detected_count,
                 "observed_not_detected": audit.gap_count,
@@ -35,6 +41,7 @@ def to_dict(results: dict[str, ToolAudit]) -> dict:
                     "id": v.technique.id,
                     "name": v.technique.name,
                     "classification": v.classification,
+                    "direct_classification": v.direct_classification,
                     "best_tds": round(v.best_tds, 4) if v.best_tds is not None else None,
                     "covering_rules": [ra.rule.name for ra in v.covering_rules][:6],
                     "triggered_checks": (
