@@ -76,3 +76,7 @@ The baseline openat miss was traced to a syscall-hook mismatch (the probe's busy
 ## DTB-Harden synthesizer
 
 `auditor/ttb_auditor/synthesize.py` emits a typed Tetragon guard for each of the 12 curated gap techniques (3 write-specific `file_permission` LSM guards, 2 object-specific `file_open` guards, 7 syscall kprobes); all 12 pass the offline schema checker (`experiments/results/synthesis.json`) and the generated policies are in `testbed/policies/synth/`.
+
+## 25-technique engine campaign
+
+A privileged probe exercised the corpus against all three stock agents on kernel 6.14.0 (`experiments/results/live_engine25.json`): Tetragon emitted technique-attributable policy events for 6 techniques, Falco alerted on 5 (3 technique-specific), Tracee on none. A 120 s benign workload under the write-specific guard produced 0 guard events over 1,138 guarded reads (`experiments/results/live_benign_workload.json`).

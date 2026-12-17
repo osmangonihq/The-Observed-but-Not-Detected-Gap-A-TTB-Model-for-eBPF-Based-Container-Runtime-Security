@@ -1,0 +1,18 @@
+{
+ "schema": "ttb-benign/1.0",
+ "kernel": "6.14.0-63.fc42.x86_64",
+ "duration_s": 120,
+ "iterations": 569,
+ "guarded_paths_read": [
+  "/proc/sys/kernel/core_pattern",
+  "/proc/sys/kernel/modprobe"
+ ],
+ "guarded_reads": 1138,
+ "guard": "write-specific file_permission mask==2",
+ "guard_events": 0,
+ "guard_upper_bound_95": "3/1138 = 0.26% (rule of three)",
+ "tetragon_events_in_window": 10496,
+ "falco_alerts": 3,
+ "falco_attributable_to_benign_pod": 0,
+ "falco_note": "all three alerts were generic image-integrity alerts on mount/umount infrastructure"
+}

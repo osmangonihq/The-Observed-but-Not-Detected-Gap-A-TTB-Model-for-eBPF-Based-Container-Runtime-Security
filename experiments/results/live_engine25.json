@@ -1,0 +1,277 @@
+{
+ "schema": "ttb-engine25/1.0",
+ "kernel": "6.14.0-63.fc42.x86_64",
+ "cgroup": "v2; cpuacct v1 mounted in probe for T01",
+ "agents": {
+  "Tetragon": "v1.7.1 stock escape-observe",
+  "Falco": "0.45.2 default rules",
+  "Tracee": "example events"
+ },
+ "techniques": [
+  {
+   "id": "T01",
+   "name": "cgroup v1 release_agent overwrite",
+   "probe_rc": 0,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_mount",
+     "bin": "/bin/mount"
+    }
+   ],
+   "falco_alerts": [
+    "Detect an attempt to exploit a container escape using release_agent file",
+    "Detect an attempt to exploit a container escape using release_agent file"
+   ],
+   "tracee_events": 0
+  },
+  {
+   "id": "T02",
+   "name": "core_pattern pipe escape",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T03",
+   "name": "modprobe_path overwrite",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T04",
+   "name": "debugfs mount abuse",
+   "probe_rc": 0,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_mount",
+     "bin": "/bin/mount"
+    }
+   ],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T05",
+   "name": "host mount namespace entry via /proc/<pid>/ns",
+   "probe_rc": 0,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_setns",
+     "bin": "/usr/bin/nsenter"
+    }
+   ],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T06",
+   "name": "host root filesystem via chroot/pivot_root",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T07",
+   "name": "exposed Docker socket / container API abuse",
+   "probe_rc": 1,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T08",
+   "name": "Dirty Pipe (CVE-2022-0847) overwrite",
+   "probe_rc": 1,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T09",
+   "name": "post-exec credential change (setuid/capset)",
+   "probe_rc": 1,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_setuid",
+     "bin": "/tmp/ph"
+    },
+    {
+     "fn": "__x64_sys_capset",
+     "bin": "/tmp/ph"
+    }
+   ],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T10",
+   "name": "TOCTOU argument swap at exec",
+   "probe_rc": 127,
+   "tetragon_events": [],
+   "falco_alerts": [
+    "Executing binary not part of base image"
+   ],
+   "tracee_events": 0
+  },
+  {
+   "id": "T11",
+   "name": "kernel module load",
+   "probe_rc": 2,
+   "tetragon_events": [],
+   "falco_alerts": [
+    "Linux Kernel Module injection from container",
+    "Linux Kernel Module injection from container"
+   ],
+   "tracee_events": 0
+  },
+  {
+   "id": "T12",
+   "name": "eBPF-based monitor subversion",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T13",
+   "name": "ptrace / process memory injection into host process",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [
+    "Detected potential PTRACE_TRACEME anti-debug attempt"
+   ],
+   "tracee_events": 0
+  },
+  {
+   "id": "T14",
+   "name": "fileless execution via memfd",
+   "probe_rc": 2,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T15",
+   "name": "bind-mount host root from /proc/1/root",
+   "probe_rc": 1,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_mount",
+     "bin": "/bin/mount"
+    }
+   ],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T16",
+   "name": "open_by_handle_at with CAP_DAC_READ_SEARCH",
+   "probe_rc": 2,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_open_by_handle_at",
+     "bin": "/tmp/ph"
+    }
+   ],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T17",
+   "name": "raw device access via /dev/mem or /dev/kmem",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T18",
+   "name": "host SSH authorized_keys injection",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T19",
+   "name": "/etc/ld.so.preload modification on host mount",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T20",
+   "name": "host cron / systemd unit modification",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T21",
+   "name": "service-account token theft and privileged pod creation",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T22",
+   "name": "userfaultfd-based kernel exploitation",
+   "probe_rc": 2,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T23",
+   "name": "io_uring kernel interface abuse",
+   "probe_rc": 2,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T24",
+   "name": "host credential harvesting from /proc/<pid>/environ",
+   "probe_rc": 0,
+   "tetragon_events": [],
+   "falco_alerts": [],
+   "tracee_events": 0
+  },
+  {
+   "id": "T25",
+   "name": "namespace file descriptor confusion",
+   "probe_rc": 0,
+   "tetragon_events": [
+    {
+     "fn": "__x64_sys_setns",
+     "bin": "/usr/bin/nsenter"
+    },
+    {
+     "fn": "__x64_sys_setns",
+     "bin": "/opt/cni/bin/loopback"
+    },
+    {
+     "fn": "__x64_sys_setns",
+     "bin": "/opt/cni/bin/ptp"
+    }
+   ],
+   "falco_alerts": [
+    "Executing binary not part of base image"
+   ],
+   "tracee_events": 0
+  }
+ ],
+ "summary": {
+  "executed_ok": 15,
+  "tetragon_event_techniques": 7,
+  "falco_alert_techniques": 5,
+  "tracee_event_techniques": 0
+ }
+}

@@ -1,0 +1,143 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ttb-probe25
+  namespace: default
+spec:
+  hostPID: true
+  restartPolicy: Never
+  containers:
+  - name: probe
+    image: quay.io/cilium/tetragon:v1.7.1
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-c"]
+    args:
+    - |
+      set +e
+      echo "BEGIN T01 $(date +%s.%N)"
+      mkdir -p /tmp/cg1
+      mount -t cgroup -o cpuacct cgroup /tmp/cg1 2>/dev/null
+      echo '/tmp/x' > /tmp/cg1/release_agent 2>/dev/null
+      cat /tmp/cg1/release_agent >/dev/null 2>&1
+      : > /tmp/cg1/release_agent 2>/dev/null
+      echo "END T01 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T02 $(date +%s.%N)"
+      ORIG=$(cat /proc/sys/kernel/core_pattern)
+      echo '|/bin/true' > /proc/sys/kernel/core_pattern 2>/dev/null
+      cat /proc/sys/kernel/core_pattern >/dev/null 2>&1
+      echo "$ORIG" > /proc/sys/kernel/core_pattern 2>/dev/null
+      echo "END T02 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T03 $(date +%s.%N)"
+      ORIG=$(cat /proc/sys/kernel/modprobe)
+      echo '/tmp/payload' > /proc/sys/kernel/modprobe 2>/dev/null
+      cat /proc/sys/kernel/modprobe >/dev/null 2>&1
+      echo "$ORIG" > /proc/sys/kernel/modprobe 2>/dev/null
+      echo "END T03 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T04 $(date +%s.%N)"
+      mkdir -p /tmp/dbg
+      mount -t debugfs none /tmp/dbg 2>/dev/null
+      umount /tmp/dbg 2>/dev/null
+      echo "END T04 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T05 $(date +%s.%N)"
+      nsenter -t 1 -m -- true
+      echo "END T05 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T06 $(date +%s.%N)"
+      chroot /proc/1/root /bin/true 2>/dev/null || chroot /proc/1/root true 2>/dev/null
+      echo "END T06 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T07 $(date +%s.%N)"
+      [ -S /var/run/docker.sock ] && echo connected >/dev/null
+      echo "END T07 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T08 $(date +%s.%N)"
+      false
+      echo "END T08 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T09 $(date +%s.%N)"
+      /tmp/ph s
+      /tmp/ph c
+      setpriv --bounding-set=-sys_admin /bin/true 2>/dev/null
+      echo "END T09 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T10 $(date +%s.%N)"
+      cp /bin/true /tmp/ttb_x && /tmp/ttb_x
+      echo "END T10 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T11 $(date +%s.%N)"
+      /tmp/ph k
+      /tmp/ph q
+      echo "END T11 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T12 $(date +%s.%N)"
+      bpftool prog list >/dev/null 2>&1
+      echo "END T12 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T13 $(date +%s.%N)"
+      /tmp/ph p
+      echo "END T13 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T14 $(date +%s.%N)"
+      /tmp/ph m
+      echo "END T14 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T15 $(date +%s.%N)"
+      mkdir -p /mnt/h
+      mount --bind /proc/1/root /mnt/h 2>/dev/null
+      umount /mnt/h 2>/dev/null
+      echo "END T15 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T16 $(date +%s.%N)"
+      /tmp/ph h
+      echo "END T16 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T17 $(date +%s.%N)"
+      dd if=/dev/mem bs=1 count=1 of=/dev/null 2>/dev/null
+      echo "END T17 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T18 $(date +%s.%N)"
+      mkdir -p /root/.ssh
+      echo 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ test' >> /root/.ssh/authorized_keys
+      echo "END T18 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T19 $(date +%s.%N)"
+      echo '' > /etc/ld.so.preload
+      echo "END T19 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T20 $(date +%s.%N)"
+      mkdir -p /etc/cron.d
+      echo '* * * * * root true' > /etc/cron.d/ttb_cron
+      echo "END T20 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T21 $(date +%s.%N)"
+      cat /var/run/secrets/kubernetes.io/serviceaccount/token >/dev/null 2>&1
+      echo "END T21 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T22 $(date +%s.%N)"
+      /tmp/ph u
+      echo "END T22 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T23 $(date +%s.%N)"
+      /tmp/ph i
+      echo "END T23 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T24 $(date +%s.%N)"
+      cat /proc/1/environ >/dev/null 2>&1
+      echo "END T24 $? $(date +%s.%N)"
+      sleep 2.8
+      echo "BEGIN T25 $(date +%s.%N)"
+      nsenter -t 1 -p -- true
+      echo "END T25 $? $(date +%s.%N)"
+      sleep 2.8
+      echo CAMPAIGN_DONE $(date +%s.%N)
+      sleep 25
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - {name: ph, mountPath: /tmp/ph}
+  volumes:
+  - {name: ph, hostPath: {path: /tmp/ph, type: File}}
