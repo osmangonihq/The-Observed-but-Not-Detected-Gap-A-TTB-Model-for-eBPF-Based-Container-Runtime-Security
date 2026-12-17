@@ -58,6 +58,7 @@ Python 3.10+ with PyYAML and Matplotlib. No network access is required at audit 
 | `experiments/results/curated_mapping.json` | adjudicated coverage, the gold standard |
 | `experiments/results/interrater.json` | second-annotator agreement (κ = 0.70, n = 298) |
 | `experiments/results/paired_stats.json` | exact McNemar and paired bootstrap, Holm-corrected |
+| `experiments/results/differential_pre_polarity.json` | differential run before the polarity-aware interpreter |
 | `experiments/results/differential.json` | per-event rule firings across seven variants |
 | `experiments/results/live_testbed.json` | live primitive outcomes and agent configuration |
 | `experiments/results/engine_differential.json` | engine-level calibration |

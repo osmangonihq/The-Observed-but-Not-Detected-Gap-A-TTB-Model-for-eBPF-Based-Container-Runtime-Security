@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
+import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "auditor"))
@@ -61,6 +62,7 @@ class AbstractRule:
     anchors: frozenset[str]
     kind: str                      # "condition" or "signature"
     semantic_pattern: str | None   # target encoded in a detector/event name
+    negative_name: bool = False    # fires when the binary is NOT a trusted/known one
 
     @classmethod
     def from_audit(cls, rule_audit) -> "AbstractRule":
@@ -78,10 +80,8 @@ class AbstractRule:
             observables=frozenset(r.observables),
             anchors=frozenset(f.check_id for f in rule_audit.findings),
             kind="signature" if is_signature else "condition",
-            # Both signature detectors and path-scoped conditions encode a
-            # target in their name/condition text; require it for the benign
-            # look-alike to be separated from the malicious event.
             semantic_pattern=_signature_pattern(r.name + " " + r.raw[:500]),
+            negative_name=bool(re.search(r"is_exe_upper_layer", r.raw, re.I)),
         )
 
 
@@ -125,7 +125,14 @@ def fires(rule: AbstractRule, event: SecEvent) -> bool:
         return False
     if not semantic_ok(rule, event):
         return False
-    return all(anchor_ok(a, event) for a in rule.anchors)
+    for a in rule.anchors:
+        if a == "TB-04" and rule.negative_name:
+            # negative novelty predicate: fires when the name is NOT trusted
+            if event.name_ok:
+                return False
+        elif not anchor_ok(a, event):
+            return False
+    return True
 
 
 def load_rules(policies_dir: Path) -> dict[str, list[AbstractRule]]:
