@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ttb-release-test
+  namespace: default
+spec:
+  hostPID: true
+  restartPolicy: Never
+  containers:
+  - name: probe
+    image: quay.io/cilium/tetragon:v1.7.1
+    imagePullPolicy: IfNotPresent
+    command: ["/bin/sh", "-c"]
+    args:
+    - |
+      ORIG=$(cat /hostcg/release_agent)
+      echo '/tmp/payload' > /hostcg/release_agent
+      echo "WROTE=$(cat /hostcg/release_agent)"
+      sleep 1
+      cat /hostcg/release_agent >/dev/null
+      sleep 1
+      echo "$ORIG" > /hostcg/release_agent
+      echo RESTORED
+      sleep 12
+    securityContext:
+      privileged: true
+    volumeMounts:
+    - {name: cgv1, mountPath: /hostcg}
+  volumes:
+  - {name: cgv1, hostPath: {path: /tmp/cgv1, type: Directory}}

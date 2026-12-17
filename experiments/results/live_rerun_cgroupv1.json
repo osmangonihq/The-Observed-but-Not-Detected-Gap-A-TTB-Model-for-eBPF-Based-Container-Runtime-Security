@@ -1,0 +1,22 @@
+{
+ "schema": "ttb-live-rerun/1.0",
+ "kernel": "6.14.0-63.fc42.x86_64",
+ "cgroup": "v1 cpuacct hierarchy mounted manually (systemd mounts v2 by default)",
+ "primitive": "T01 release_agent overwrite",
+ "pod_result": {
+  "write": "WROTE=/tmp/payload",
+  "restore": "RESTORED"
+ },
+ "write_specific_guard": {
+  "events": 2,
+  "reads": 0,
+  "writes": 2,
+  "detail": [
+   {
+    "binary": "/bin/sh",
+    "path": "/hostcg/release_agent",
+    "mask": 2
+   }
+  ]
+ }
+}

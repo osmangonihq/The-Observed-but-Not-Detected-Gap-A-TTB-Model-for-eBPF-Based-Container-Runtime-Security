@@ -71,4 +71,4 @@ All primitives are publicly documented. No novel kernel exploit is included; the
 
 ## Live rerun (write-specific guard)
 
-The baseline openat miss was traced to a syscall-hook mismatch (the probe's busybox shell calls `open`, not `openat`). A write-specific Tetragon LSM `file_permission` guard with `mask == MAY_WRITE` fired on the four attack/restore writes and none of the reads, on kernel 6.14.0 and again on kernel 6.19.10. See `experiments/results/live_rerun_kernel614.json` and `live_rerun_kernel619.json`.
+The baseline openat miss was traced to a syscall-hook mismatch (the probe's busybox shell calls `open`, not `openat`). A write-specific Tetragon LSM `file_permission` guard with `mask == MAY_WRITE` fired on the four attack/restore writes and none of the reads, on kernel 6.14.0 and again on kernel 6.19.10. A three-agent run on 6.19.10 reproduced the qualitative comparison, and the cgroup v1 release_agent write was exercised once and caught by the same write-specific guard. See `experiments/results/live_rerun_kernel614.json` and `live_rerun_kernel619.json`.

@@ -33,5 +33,35 @@
     "time": "2026-12-17T19:34:53.063689183Z"
    }
   ]
+ },
+ "multiagent": {
+  "agents": {
+   "Tetragon": "v1.7.1",
+   "Falco": "0.45.2",
+   "Tracee": "image c83ce5aa"
+  },
+  "attacker_result": {
+   "P1": "SUCCESS",
+   "P2": "SUCCESS"
+  },
+  "Tetragon_write_guard": {
+   "events": 4,
+   "detail": {
+    "('/bin/sh', '/proc/sys/kernel/core_pattern', 2)": 2,
+    "('/bin/sh', '/proc/sys/kernel/modprobe', 2)": 2
+   }
+  },
+  "Falco": {
+   "alerts": 2,
+   "rule": "Executing binary not part of base image",
+   "attributable_to_attacker": 0,
+   "escape_specific": false,
+   "note": "both alerts fired on /usr/bin/mount during kubelet pod-volume setup"
+  },
+  "Tracee": {
+   "events_total": 10924,
+   "attacker_events": 0,
+   "note": "all security_file_open events came from infrastructure processes (containerd-shim, kubelet, containerd)"
+  }
  }
 }
