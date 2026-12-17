@@ -15,7 +15,7 @@ The manuscript source (LaTeX) and the Word file are intentionally not published;
 
 ## Headline results
 
-Coverage was adjudicated by hand for every rule-technique candidate pair, then checked by a second annotator on a 119-pair sample (Cohen's κ = 0.71).
+Coverage was adjudicated by hand for every rule-technique candidate pair, then checked by a second annotator over all 298 unique candidate pairs (Cohen's κ = 0.70, observed agreement 0.94).
 
 | Tool | Covered techniques | Observed-but-not-detected | Gap ratio |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Python 3.10+ with PyYAML and Matplotlib. No network access is required at audit 
 |---|---|
 | `experiments/results/audit.json` | per-rule findings and per-technique verdicts |
 | `experiments/results/curated_mapping.json` | adjudicated coverage, the gold standard |
-| `experiments/results/interrater.json` | second-annotator agreement (κ = 0.71, n = 119) |
+| `experiments/results/interrater.json` | second-annotator agreement (κ = 0.70, n = 298) |
 | `experiments/results/paired_stats.json` | exact McNemar and paired bootstrap, Holm-corrected |
 | `experiments/results/differential.json` | per-event rule firings across seven variants |
 | `experiments/results/live_testbed.json` | live primitive outcomes and agent configuration |

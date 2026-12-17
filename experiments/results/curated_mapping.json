@@ -134,6 +134,8 @@
       "process-creds-changed/kprobes[0]:commit_creds",
       "process-creds-changed/kprobes[0]:commit_creds",
       "process.credentials.changes.at.syscalls/kprobes[0]:sys_setuid",
+      "process.credentials.changes.at.syscalls/kprobes[2]:sys_setreuid",
+      "process.credentials.changes.at.syscalls/kprobes[4]:sys_setresuid",
       "syscalls/kprobes[0]:sys_setuid"
      ],
      "robust": true
@@ -168,8 +170,8 @@
     }
    ],
    "direct_precision": 0.474,
-   "direct_recall": 1.0,
-   "class_precision": 0.231,
+   "direct_recall": 0.818,
+   "class_precision": 0.282,
    "class_recall": 1.0
   },
   "Tracee": {
@@ -216,7 +218,8 @@
     {
      "id": "T13",
      "rules": [
-      "signature-events/ptrace_code_injection"
+      "signature-events/ptrace_code_injection",
+      "signature-events/process_vm_write_inject"
      ],
      "robust": true
     },
@@ -236,8 +239,8 @@
     }
    ],
    "direct_precision": 0.545,
-   "direct_recall": 0.75,
-   "class_precision": 0.16,
+   "direct_recall": 0.667,
+   "class_precision": 0.18,
    "class_recall": 1.0
   }
  }
