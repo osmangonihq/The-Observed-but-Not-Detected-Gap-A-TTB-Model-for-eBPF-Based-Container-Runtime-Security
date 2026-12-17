@@ -68,3 +68,7 @@ Raw agent logs are abridged where they were large. The full trace of the setuid 
 ## Ethics
 
 All primitives are publicly documented. No novel kernel exploit is included; the setuid helper is a capability demonstration against a privileged pod. No credentials or personal data are present in the artefacts.
+
+## Live rerun (write-specific guard)
+
+The baseline openat miss was traced to a syscall-hook mismatch (the probe's busybox shell calls `open`, not `openat`). A write-specific Tetragon LSM `file_permission` guard with `mask == MAY_WRITE` fired on the four attack/restore writes and none of the reads, on kernel 6.14.0 and again on kernel 6.19.10. See `experiments/results/live_rerun_kernel614.json` and `live_rerun_kernel619.json`.

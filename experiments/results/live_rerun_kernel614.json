@@ -1,0 +1,100 @@
+{
+ "schema": "ttb-live-rerun/1.0",
+ "kernel": "6.14.0-63.fc42.x86_64",
+ "cluster": "kind v0.33.0, Kubernetes v1.37.0, Tetragon v1.7.1",
+ "root_cause": {
+  "baseline_hook": "__x64_sys_openat",
+  "observed_syscall": "__x64_sys_open",
+  "finding": "the probe busybox /bin/sh and /bin/cat call __x64_sys_open; the baseline openat selector therefore never sees the writes",
+  "openat_events_from_other_processes": 2,
+  "note": "unfiltered __x64_sys_open and __x64_sys_openat2 hooks captured the target paths"
+ },
+ "write_specific_guard": {
+  "policy": "file_permission mask==2 (MAY_WRITE)",
+  "events": 4,
+  "reads": 0,
+  "writes": 4,
+  "detail": [
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": 2,
+    "time": "2026-12-17T18:17:40.752763402Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": 2,
+    "time": "2026-12-17T18:17:42.757734239Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": 2,
+    "time": "2026-12-17T18:17:44.761559065Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": 2,
+    "time": "2026-12-17T18:17:44.765550253Z"
+   }
+  ]
+ },
+ "file_open_guard": {
+  "policy": "file_open (previous)",
+  "events": 8,
+  "reads": 4,
+  "writes": 4,
+  "detail": [
+   {
+    "binary": "/bin/cat",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": null,
+    "time": "2026-12-17T18:18:43.275724488Z"
+   },
+   {
+    "binary": "/bin/cat",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": null,
+    "time": "2026-12-17T18:18:43.288128984Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": null,
+    "time": "2026-12-17T18:18:44.290050226Z"
+   },
+   {
+    "binary": "/bin/cat",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": null,
+    "time": "2026-12-17T18:18:45.291785026Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": null,
+    "time": "2026-12-17T18:18:46.292680786Z"
+   },
+   {
+    "binary": "/bin/cat",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": null,
+    "time": "2026-12-17T18:18:47.295166674Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/core_pattern",
+    "mask": null,
+    "time": "2026-12-17T18:18:48.296804738Z"
+   },
+   {
+    "binary": "/bin/sh",
+    "path": "/proc/sys/kernel/modprobe",
+    "mask": null,
+    "time": "2026-12-17T18:18:48.303965289Z"
+   }
+  ]
+ }
+}
