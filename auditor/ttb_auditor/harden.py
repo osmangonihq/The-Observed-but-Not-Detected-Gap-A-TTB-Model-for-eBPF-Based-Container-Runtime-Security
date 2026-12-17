@@ -23,11 +23,13 @@ def build() -> tuple[str, str]:
     lsm = [
         'apiVersion: cilium.io/v1alpha1', 'kind: TracingPolicy', 'metadata:',
         '  name: dtb-hardened-lsm', 'spec:', '  lsmhooks:',
-        '  - hook: "file_open"', '    args:', '    - index: 0', '      type: "file"',
+        '  - hook: "file_permission"', '    args:', '    - index: 0', '      type: "file"',
+        '    - index: 1', '      type: "int"',
         '    selectors:', '    - matchArgs:', '      - index: 0',
         '        operator: "Prefix"', '        values:',
     ] + [f'        - "{x}"' for x in PATHS] + [
-        '      matchActions:', '      - action: Post',
+        '      - index: 1', '        operator: "Equal"', '        values:',
+        '        - "2"', '      matchActions:', '      - action: Post',
     ]
     kp = [
         'apiVersion: cilium.io/v1alpha1', 'kind: TracingPolicy', 'metadata:',

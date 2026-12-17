@@ -1,0 +1,38 @@
+{
+  "apiVersion": "cilium.io/v1alpha1",
+  "kind": "TracingPolicy",
+  "metadata": {
+    "name": "dtb-guard-t17-dev-mem"
+  },
+  "spec": {
+    "lsmhooks": [
+      {
+        "hook": "file_open",
+        "args": [
+          {
+            "index": 0,
+            "type": "file"
+          }
+        ],
+        "selectors": [
+          {
+            "matchArgs": [
+              {
+                "index": 0,
+                "operator": "Prefix",
+                "values": [
+                  "/dev/mem"
+                ]
+              }
+            ],
+            "matchActions": [
+              {
+                "action": "Post"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

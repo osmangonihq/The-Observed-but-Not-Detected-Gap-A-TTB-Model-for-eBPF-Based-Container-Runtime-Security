@@ -1,0 +1,183 @@
+{
+ "schema": "ttb-synthesis/1.0",
+ "gap_techniques": [
+  "T01",
+  "T04",
+  "T05",
+  "T09",
+  "T11",
+  "T13",
+  "T14",
+  "T17",
+  "T18",
+  "T20",
+  "T22",
+  "T24"
+ ],
+ "techniques": {
+  "T01": [
+   {
+    "policy": "dtb-guard-t01-release-agent",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": true,
+    "kprobe": false,
+    "kind": "lsm"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T04": [
+   {
+    "policy": "dtb-guard-t04-debugfs-mount",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T05": [
+   {
+    "policy": "dtb-guard-t05-setns",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T09": [
+   {
+    "policy": "dtb-guard-t09-setuid-capset",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T11": [
+   {
+    "policy": "dtb-guard-t11-module-load",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T13": [
+   {
+    "policy": "dtb-guard-t13-ptrace",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T14": [
+   {
+    "policy": "dtb-guard-t14-memfd",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T17": [
+   {
+    "policy": "dtb-guard-t17-dev-mem",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": false,
+    "kind": "lsm"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T18": [
+   {
+    "policy": "dtb-guard-t18-authorized-keys",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": true,
+    "kprobe": false,
+    "kind": "lsm"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T20": [
+   {
+    "policy": "dtb-guard-t20-cron-systemd",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": true,
+    "kprobe": false,
+    "kind": "lsm"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T22": [
+   {
+    "policy": "dtb-guard-t22-userfaultfd",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": true,
+    "kind": "kprobe"
+   },
+   {
+    "covered": true
+   }
+  ],
+  "T24": [
+   {
+    "policy": "dtb-guard-t24-proc-environ",
+    "schema_ok": true,
+    "errors": [],
+    "write_specific_lsm": false,
+    "kprobe": false,
+    "kind": "lsm"
+   },
+   {
+    "covered": true
+   }
+  ]
+ },
+ "totals": {
+  "gap_techniques": 12,
+  "policies": 12,
+  "valid": 12,
+  "write_specific_lsm": 3,
+  "kprobe_only": 7,
+  "covered_techniques": 12
+ }
+}

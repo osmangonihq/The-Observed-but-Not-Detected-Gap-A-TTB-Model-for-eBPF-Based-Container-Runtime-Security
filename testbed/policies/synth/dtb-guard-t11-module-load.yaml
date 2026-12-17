@@ -1,0 +1,37 @@
+{
+  "apiVersion": "cilium.io/v1alpha1",
+  "kind": "TracingPolicy",
+  "metadata": {
+    "name": "dtb-guard-t11-module-load"
+  },
+  "spec": {
+    "kprobes": [
+      {
+        "call": "__x64_sys_init_module",
+        "syscall": true,
+        "selectors": [
+          {
+            "matchActions": [
+              {
+                "action": "Post"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "call": "__x64_sys_finit_module",
+        "syscall": true,
+        "selectors": [
+          {
+            "matchActions": [
+              {
+                "action": "Post"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

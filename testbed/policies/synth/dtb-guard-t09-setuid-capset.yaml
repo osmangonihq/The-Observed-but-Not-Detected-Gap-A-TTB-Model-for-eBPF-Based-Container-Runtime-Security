@@ -1,0 +1,37 @@
+{
+  "apiVersion": "cilium.io/v1alpha1",
+  "kind": "TracingPolicy",
+  "metadata": {
+    "name": "dtb-guard-t09-setuid-capset"
+  },
+  "spec": {
+    "kprobes": [
+      {
+        "call": "__x64_sys_setuid",
+        "syscall": true,
+        "selectors": [
+          {
+            "matchActions": [
+              {
+                "action": "Post"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "call": "__x64_sys_capset",
+        "syscall": true,
+        "selectors": [
+          {
+            "matchActions": [
+              {
+                "action": "Post"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
